@@ -233,7 +233,7 @@ def test_migration_cria_e_remove_somente_tabelas_novas():
     spec=importlib.util.spec_from_file_location('attendance_migration',file)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     engine=create_engine('sqlite://')
-    names={'face_attendance_sites','face_attendance_sessions','face_attendance_captures','face_attendance_marks'}
+    names={'face_attendance_sites','face_attendance_sessions','face_attendance_captures','face_attendance_marks','face_attendance_integrations'}
     with engine.begin() as conn:
         Base.metadata.create_all(conn,tables=[t for t in Base.metadata.sorted_tables if t.name not in names])
         module.op=Operations(MigrationContext.configure(conn))
@@ -242,9 +242,14 @@ def test_migration_cria_e_remove_somente_tabelas_novas():
         daily=importlib.util.module_from_spec(spec2);spec2.loader.exec_module(daily)
         daily.op=module.op
         daily.upgrade()
+        spec3=importlib.util.spec_from_file_location('integration_migration', file.with_name('c26c12280300_attendance_apontamento.py'))
+        integration=importlib.util.module_from_spec(spec3);spec3.loader.exec_module(integration)
+        integration.op=module.op
+        integration.upgrade()
         for name in names:
             assert {c['name'] for c in inspect(conn).get_columns(name)}==set(Base.metadata.tables[name].columns.keys())
         assert len(inspect(conn).get_unique_constraints('face_attendance_captures'))==1
+        integration.downgrade()
         daily.downgrade()
         module.downgrade()
         assert not names.intersection(inspect(conn).get_table_names())

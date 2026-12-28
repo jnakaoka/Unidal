@@ -7,7 +7,7 @@ from math import asin, cos, radians, sin, sqrt
 from uuid import uuid4
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
-from app.models.face_attendance import FaceAttendanceSite, FaceAttendanceSession, FaceAttendanceCapture, FaceAttendanceMark
+from app.models.face_attendance import FaceAttendanceSite, FaceAttendanceSession, FaceAttendanceCapture, FaceAttendanceMark, FaceAttendanceIntegration
 from app.models.face_profile import FaceProfile
 from app.models.obra import Obra
 from app.models.user import User
@@ -104,7 +104,9 @@ def require_open(row):
 def snapshot(db, row):
     captures = db.query(FaceAttendanceCapture).filter_by(session_id=row.id).order_by(FaceAttendanceCapture.captured_at).all()
     obra = db.get(Obra, row.obra_id)
-    return dict(id=row.id, obra_id=row.obra_id, obra_name=obra.nome, work_date=row.work_date.isoformat(), status=row.status,
+    from app.services.face_attendance_duplicates import enabled
+    integration = db.get(FaceAttendanceIntegration, row.id) if enabled() else None
+    return dict(integration_enabled=enabled(), apontamento_id=integration.registro_id if integration else None, id=row.id, obra_id=row.obra_id, obra_name=obra.nome, work_date=row.work_date.isoformat(), status=row.status,
                 started_at=utc(row.started_at), expires_at=utc(row.expires_at),
                 completed_at=utc(row.completed_at) if row.completed_at else None,
                 captures=[dict(id=c.id, user_id=c.user_id, user_name=c.user_name,
@@ -165,6 +167,11 @@ def complete(db, session_id, actor, requested_ids):
         return snapshot(db, row)  # retry após perda de resposta: nenhuma nova marcação
     require_open(row)
     site = site_for(db, row.obra_id, actor, lock=True)
+    from app.services.face_attendance_duplicates import enabled, lock_obras, legacy_conflicts, fail_conflict
+    if enabled():
+        lock_obras(db, row.obra_id)
+        fail_conflict(db, legacy_conflicts(db, row.obra_id, row.work_date, {c.user_id for c in captures}),
+                      'já tem apontamento nesta obra e data; a diária facial não foi duplicada.')
     for c in captures:
         user = db.query(User).filter_by(id=c.user_id).with_for_update().populate_existing().first()
         profile = db.query(FaceProfile).filter_by(user_id=c.user_id).with_for_update().populate_existing().first()

@@ -29,3 +29,25 @@ class SessionCreate(BaseModel):
 class SessionComplete(BaseModel):
     model_config = ConfigDict(extra='forbid')
     capture_ids: list[UUID] = Field(min_length=1, max_length=500)
+
+
+class ApontamentoMember(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    user_id: int = Field(gt=0)
+    intemperie: bool = False
+    double_journey: bool = False
+
+
+class ApontamentoCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    equipa: list[ApontamentoMember] = Field(min_length=1, max_length=500)
+    metros_quadrados: str = Field(default='', max_length=255)
+    preparacao: bool = False
+    bruto: bool = False
+    colagem: bool = False
+    acabamento: bool = False
+    serragem: bool = False
+    coli: bool = False
+    optipav: bool = False
+    double_journey_lider: bool = False
+    observacao: str = Field(default='', max_length=5000)

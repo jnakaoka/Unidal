@@ -3,7 +3,9 @@ import { api } from './api';
 export type Employee = { id: number; name: string; empresa: string };
 export type Site = { obra_id: number; name: string; latitude: number; longitude: number; radius_m: number; max_accuracy_m: number; leader_ids: number[] };
 export type Capture = { id: string; user_id: number; user_name: string; captured_at: string; distance_m: number; accuracy_m: number };
-export type CaptureSession = { id: string; obra_id: number; obra_name: string; work_date: string; status: 'open' | 'completed' | 'cancelled'; expires_at: string; completed_at: string | null; captures: Capture[] };
+export type CaptureSession = { id: string; obra_id: number; obra_name: string; work_date: string; status: 'open' | 'completed' | 'cancelled'; expires_at: string; completed_at: string | null; captures: Capture[]; integration_enabled?: boolean; apontamento_id?: number | null };
+export type ApontamentoValues = { metros_quadrados: string; preparacao: boolean; bruto: boolean; colagem: boolean; acabamento: boolean; serragem: boolean; coli: boolean; optipav: boolean; double_journey_lider: boolean; observacao: string };
+export type ApontamentoDraft = { session_id: string; work_date: string; obra_id: number; obra_name: string; cliente_id: number; cliente_name: string; leader_name: string; projeto_name: string; apontamento_id: number | null; equipa: { user_id: number; name: string; empresa: string; intemperie: boolean; double_journey: boolean }[]; values: ApontamentoValues; conflicts: { user_id: number; name: string; registro_ids: number[] }[] };
 export type LocationFix = { latitude: number; longitude: number; accuracy_m: number; timestamp: string; mocked: boolean };
 
 function guard() {
@@ -21,6 +23,8 @@ async function post<T>(path: string, data?: object): Promise<T> {
   return (await api.post('/face-attendance' + path, data, { timeout: 60000 })).data;
 }
 export const faceAttendanceApi = {
+  prepareApontamento: (id: string) => get<ApontamentoDraft>('/sessions/' + id + '/apontamento'),
+  createApontamento: (id: string, data: ApontamentoValues & { equipa: { user_id: number; intemperie: boolean; double_journey: boolean }[] }) => post<{ apontamento_id: number; already_created: boolean }>('/sessions/' + id + '/apontamento', data),
   sites: () => get<Site[]>('/sites'),
   pending: () => get<CaptureSession[]>('/sessions'),
   history: () => get<CaptureSession[]>('/history'),

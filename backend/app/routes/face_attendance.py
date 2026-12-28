@@ -192,3 +192,17 @@ def catalog_works(db: Session = Depends(get_db), actor: User = Depends(require_c
 @router.post('/catalog/obras', response_model=ObraOut)
 def catalog_create_work(payload: ObraCreate, db: Session = Depends(get_db), actor: User = Depends(require_catalog_admin)):
     return obra_service.create(db, payload)
+
+
+from app.schemas.face_attendance import ApontamentoCreate
+from app.services import face_attendance_apontamento as apontamento_service
+
+
+@router.get('/sessions/{session_id}/apontamento')
+def prepare_apontamento(session_id: UUID, db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
+    return apontamento_service.preview(db, session_id, actor)
+
+
+@router.post('/sessions/{session_id}/apontamento')
+def create_apontamento(session_id: UUID, payload: ApontamentoCreate, db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
+    return apontamento_service.create(db, session_id, actor, payload)

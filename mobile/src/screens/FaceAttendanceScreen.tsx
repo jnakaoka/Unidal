@@ -33,7 +33,7 @@ export default function FaceAttendanceScreen({ navigation }: any) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useFocusEffect(useCallback(() => {
     let active = true;
-    Promise.all([api.sites(), api.pending(), api.history()]).then(([s, p, h]) => { if (active) { setSites(s); setPending(p); setHistory(h); } })
+    Promise.all([api.sites(), api.pending(), api.history()]).then(([s, p, h]) => { if (active) { setSites(s); setPending(p); setHistory(h); setSession(current => current ? [...p, ...h].find(row => row.id === current.id) || current : current); } })
       .catch(e => { if (active) setFeedback(attendanceError(e)); });
     return () => { active = false; };
   }, []));
@@ -130,6 +130,7 @@ export default function FaceAttendanceScreen({ navigation }: any) {
         </>}
         <Text style={styles.heading}>{session.captures.length} funcionário(s) {session.status === 'completed' ? 'com diária confirmada' : 'validado(s), por confirmar'}</Text>
         {session.captures.map(c => <View key={c.id} style={styles.card}><Text style={styles.heading}>{c.user_name}</Text><Text>Captura (auditoria): {new Date(c.captured_at).toLocaleTimeString('pt-PT')} · distância {c.distance_m.toFixed(0)} m · precisão ±{c.accuracy_m.toFixed(0)} m</Text>{session.status === 'open' && button('Retirar da lista', () => run(async () => { setSession(await api.remove(session.id, c.id)); }))}</View>)}
+        {session.status === 'completed' && session.integration_enabled && button(session.apontamento_id ? 'Ver apontamento #' + session.apontamento_id : 'Preparar apontamento da diária', () => navigation.navigate('ApontamentoReview', { sessionId: session.id }))}
         {session.status === 'open' ? <>
           {button('Concluir capturas e confirmar diárias', confirm, !session.captures.length)}
           {button('Cancelar sessão', () => Alert.alert('Cancelar capturas?', 'Nenhuma diária será confirmada.', [{ text: 'Voltar', style: 'cancel' }, { text: 'Cancelar sessão', style: 'destructive', onPress: () => run(async () => { setSession(await api.cancel(session.id)); }) }]))}

@@ -60,3 +60,12 @@ class FaceAttendanceMark(Base):
     work_date = Column(Date, nullable=True)  # NULL preserva eventos legados sem os converter
     marked_at = Column(DateTime, nullable=False)  # hora de validação, só para auditoria
     recorded_at = Column(DateTime, nullable=False)
+
+
+class FaceAttendanceIntegration(Base):
+    __tablename__ = 'face_attendance_integrations'
+    session_id = Column(String(36), ForeignKey('face_attendance_sessions.id', ondelete='RESTRICT'), primary_key=True)
+    registro_id = Column(Integer, ForeignKey('registros_hora.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    created_by = Column(Integer, ForeignKey('users.id', ondelete='RESTRICT'), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    request_hash = Column(String(64), nullable=False)

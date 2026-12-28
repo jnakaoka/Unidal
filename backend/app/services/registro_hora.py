@@ -164,7 +164,7 @@ def _validate_cliente_obra(db: Session, cliente_id: int, obra_id: int):
     if obra.cliente_id != cliente_id:
         raise Exception("Obra não pertence ao cliente informado")
 
-def criar_registro_hora(db: Session, registro: RegistroHoraCreate):
+def criar_registro_hora(db: Session, registro: RegistroHoraCreate, *, commit: bool = True, face_session_id: str | None = None):
     print("criar_registro_hora", registro)
     # novo_registro = RegistroHora(
     #     projeto_id=registro.projeto_id,
@@ -216,6 +216,11 @@ def criar_registro_hora(db: Session, registro: RegistroHoraCreate):
         db, data.get("intervencao_maquinas_opcoes")
     )
 
+    from app.services.face_attendance_duplicates import validate_record
+    validate_record(db, registro.obra_id, registro.data,
+                    {m["user_id"] for m in equipa_payload} | {m["user_id"] for m in manobradores_payload},
+                    source_session=face_session_id)
+
     participantes = [
         (registro.usuario_id, registro.double_journey_lider, "lider")
     ]
@@ -249,8 +254,11 @@ def criar_registro_hora(db: Session, registro: RegistroHoraCreate):
             double_journey=bool(m.get("double_journey", False)),
         ))
 
-    db.commit()
-    db.refresh(reg)
+    if commit:
+        db.commit()
+        db.refresh(reg)
+    else:
+        db.flush()
     return reg
 
 
@@ -300,7 +308,16 @@ def listar_registros_horas(db: Session, usuario_id: Optional[int] = None):
 
 
 def atualizar_registro_hora(db: Session, registro_id: int, registro: RegistroHoraUpdate, autor: User):
-    reg = db.query(RegistroHora).filter_by(id=registro_id).with_for_update().first()
+    from app.services.face_attendance_duplicates import enabled, lock_obras, validate_linked_update, validate_record
+    locked_ids = set()
+    if enabled():
+        before_lock = db.get(RegistroHora, registro_id)
+        if before_lock:
+            locked_ids = {before_lock.obra_id, registro.obra_id}
+            lock_obras(db, *locked_ids)
+    reg = db.query(RegistroHora).filter_by(id=registro_id).with_for_update().populate_existing().first()
+    if reg and enabled() and reg.obra_id not in locked_ids:
+        raise HTTPException(409, "O apontamento foi alterado entretanto. Atualize antes de editar.")
     if not reg:
         raise HTTPException(status_code=404, detail="Registro não encontrado")
 
@@ -328,6 +345,11 @@ def atualizar_registro_hora(db: Session, registro_id: int, registro: RegistroHor
         }
         for membro in reg.equipa
     ]
+    participant_ids = {m["user_id"] for m in equipa_para_validacao} | {m["user_id"] for m in manobradores_payload}
+    source_session = validate_linked_update(db, reg, data, participant_ids)
+    validate_record(db, data.get("obra_id", reg.obra_id), registro.data, participant_ids,
+                    exclude_id=reg.id, source_session=source_session)
+
     participantes = [
         (reg.usuario_id, registro.double_journey_lider, "lider")
     ]
@@ -407,6 +429,12 @@ def deletar_registro_hora(db: Session, registro_id: int):
     if not db_registro:
         raise Exception("Registro de horas nao encontrado")
 
+    from app.services.face_attendance_duplicates import enabled, lock_obras
+    if enabled():
+        from app.models.face_attendance import FaceAttendanceIntegration
+        lock_obras(db, db_registro.obra_id)
+        if db.query(FaceAttendanceIntegration).filter_by(registro_id=registro_id).with_for_update().first():
+            raise HTTPException(409, "Este apontamento está ligado a uma sessão facial e não pode ser eliminado neste ensaio.")
     db.delete(db_registro)
     db.commit()
     return db_registro

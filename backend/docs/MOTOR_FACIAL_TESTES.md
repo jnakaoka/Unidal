@@ -107,9 +107,8 @@ inteiro; o chefe retira o funcionário já confirmado e revê os restantes. Uma 
 rede exige atualizar a lista antes de repetir. Sessões pendentes e as últimas 20 concluídas
 podem ser recuperadas na app após reinício.
 
-As diárias são separadas dos apontamentos diários existentes. Não há cálculo de duração,
-valor monetário, salários, integração automática com relatórios antigos ou gravação
-offline nesta fase. Definir retenção antes de dados operacionais.
+As diárias confirmadas podem originar um apontamento normal após revisão explícita,
+apenas na base isolada. Não há cálculo de duração, salários ou gravação offline.
 
 ### Atualização no portátil (apenas compose facial)
 
@@ -173,3 +172,34 @@ pendente. O nome é o mesmo depois usado na pesquisa da diária. Reutiliza a rel
 `face_profiles.user_id` com `users`, sem criar cadastro paralelo, migração ou importar
 automaticamente dados de produção para o laboratório. Os testes cobrem a sequência
 funcionário sem perfil → cadastro da foto → pesquisa na diária → confirmação da diária.
+
+
+## Integração revista com apontamentos (apenas laboratório)
+
+Repetir o preparador acima: além das quatro tabelas e da correção de diárias, cria
+`face_attendance_integrations` sem apagar dados. Em bases Alembic completas, a revisão
+`c26c12280300` cria esse vínculo após `b26c12280200`; não misturar os dois procedimentos.
+Instalar novo APK. O compose ativa `FACE_ATTENDANCE_INTEGRATION_ENABLED=true`, mas a
+integração e a proteção adicional contra duplicados exigem `DB_NAME=unidal_face_mobile`.
+
+Após confirmar as diárias, tocar **Preparar apontamento da diária**, rever nomes,
+produção em m², etapas, observações, intempérie e dupla jornada e confirmar. Data,
+cliente, obra e equipa vêm da sessão/cadastro existente. Não há entrada/saída nem horas
+calculadas: o campo legado obrigatório `horas` recebe zero por compatibilidade.
+`FACE_ATTENDANCE_PROJETO_ID` deve indicar um projeto existente ativo (padrão 1, como
+no formulário web atual); o serviço não cria projetos automaticamente.
+
+O registo usa `registros_hora` e a equipa existente, alimentando os relatórios normais
+desta base. O chefe é autor, mas só conta como trabalhador se estiver na equipa validada.
+Máquinas e transportes continuam no fluxo normal; não constam desta revisão nativa.
+As regras existentes de dupla jornada entre obras são preservadas.
+
+Cada sessão gera no máximo um apontamento. Registo, equipa e vínculo são gravados numa
+transação. Repetir o mesmo pedido devolve o ID existente; após perda de resposta a app
+consulta o resultado antes de repetir. No laboratório, o fluxo manual também bloqueia
+os mesmos trabalhadores na mesma obra/data. Produção pode ser editada no fluxo normal,
+mas o apontamento vinculado não permite mudar equipa, data, obra ou cliente nem eliminar
+o registo. O vínculo preserva a origem facial para auditoria.
+
+Testes automatizados usam SQLite. Concorrência em MySQL, prova de vida e validação com
+mais participantes/dispositivos permanecem pendentes antes de qualquer produção.

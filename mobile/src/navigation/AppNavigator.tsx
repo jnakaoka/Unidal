@@ -16,6 +16,8 @@ import FaceAttendanceSiteScreen from "../screens/FaceAttendanceSiteScreen";
 
 import TestCatalogScreen from "../screens/TestCatalogScreen";
 
+import ApontamentoReviewScreen from "../screens/ApontamentoReviewScreen";
+
 const Stack = createNativeStackNavigator();
 
 function AppStack() {
@@ -55,6 +57,7 @@ function AppStack() {
         component={FaceEnrollmentScreen}
         options={{ title: "Cadastro Facial" }}
       />
+      <Stack.Screen name="ApontamentoReview" component={ApontamentoReviewScreen} options={{ title: "Rever apontamento da diária" }} />
       <Stack.Screen name="FaceAttendance" component={FaceAttendanceScreen} options={{ title: "Diárias da equipa" }} />
       <Stack.Screen name="FaceAttendanceSite" component={FaceAttendanceSiteScreen} options={{ title: "Localização das obras" }} />
       <Stack.Screen

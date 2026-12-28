@@ -62,7 +62,7 @@ O limiar inicial é 0,5 e pode ser definido na API isolada com `FACE_VERIFICATIO
 
 Esta versão confirma uma diária por funcionário/obra/data, sem entrada/saída nem cálculo
 de horas. A data vem do servidor (Europe/Lisbon por defeito); horas de captura e conclusão
-ficam apenas para auditoria. As diárias ainda não alimentam os apontamentos/relatórios antigos.
+ficam apenas para auditoria. A conversão revista alimenta os apontamentos/relatórios apenas da base isolada.
 
 Atualizar a API e repetir o preparador `scripts/setup_face_attendance.py` no compose
 facial, mesmo se as quatro tabelas já existirem; o procedimento aditivo está descrito em
@@ -131,3 +131,19 @@ nome, apenas entre perfis ativos. **Trocar câmara** permite fotografar outra pe
 A lista da base isolada contém apenas os funcionários disponíveis nessa base; os mesmos
 cadastros serão usados na integração com apontamentos. Nenhum cadastro é criado em
 produção por este ensaio. Não são precisas novas tabelas ou migrações; atualizar API e APK.
+
+
+## Converter sessão em apontamento
+
+Atualizar API e repetir `scripts/setup_face_attendance.py` no compose facial para criar
+também o vínculo `face_attendance_integrations`. Gerar novo APK. Confirmar que
+`FACE_ATTENDANCE_PROJETO_ID` indica um projeto existente ativo (padrão 1).
+
+Confirmar diárias → **Preparar apontamento da diária** → rever equipa, produção,
+etapas e observações → confirmar. O resultado apresenta o ID normal e aparece nos
+relatórios da base isolada. Não há entrada/saída nem horas a preencher. Repetir uma
+confirmação recupera o mesmo resultado. Não lançar manualmente a mesma equipa/obra/data.
+Produção pode ser corrigida no fluxo normal; identidade da equipa, data e obra de um
+registo vinculado ficam protegidas. Máquinas/transportes continuam no fluxo normal.
+A integração exige a flag do compose e a base `unidal_face_mobile`; produção permanece
+pendente de testes de campo, concorrência MySQL e prova de vida.
