@@ -1,16 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  SafeAreaView,
-  ScrollView,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, RefreshControl, SafeAreaView, ScrollView, Switch, TouchableOpacity, View } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "../components/AppTypography";
 import { Picker } from "@react-native-picker/picker";
 
 import {
@@ -320,6 +310,7 @@ export default function RegistroHorasScreen() {
 
           <View style={styles.pickerContainer}>
             <Picker
+              style={{ color: "#111827", backgroundColor: "#ffffff" }} dropdownIconColor="#111827"
               selectedValue={clienteId}
               onValueChange={(value) => {
                 const novoClienteId =
@@ -335,13 +326,13 @@ export default function RegistroHorasScreen() {
                 }
               }}
             >
-              <Picker.Item
+              <Picker.Item color="#111827" style={{ backgroundColor: "#ffffff" }}
                 label="Selecione um cliente"
                 value={null}
               />
 
               {clientes.map((cliente) => (
-                <Picker.Item
+                <Picker.Item color="#111827" style={{ backgroundColor: "#ffffff" }}
                   key={cliente.id}
                   label={cliente.nome}
                   value={cliente.id}
@@ -354,6 +345,7 @@ export default function RegistroHorasScreen() {
 
           <View style={styles.pickerContainer}>
             <Picker
+              style={{ color: "#111827", backgroundColor: "#ffffff" }} dropdownIconColor="#111827"
               enabled={Boolean(clienteId)}
               selectedValue={obraId}
               onValueChange={(value) => {
@@ -362,7 +354,7 @@ export default function RegistroHorasScreen() {
                 );
               }}
             >
-              <Picker.Item
+              <Picker.Item color="#111827" style={{ backgroundColor: "#ffffff" }}
                 label={
                   clienteId
                     ? "Selecione uma obra"
@@ -372,7 +364,7 @@ export default function RegistroHorasScreen() {
               />
 
               {obrasDisponiveis.map((obra) => (
-                <Picker.Item
+                <Picker.Item color="#111827" style={{ backgroundColor: "#ffffff" }}
                   key={obra.id}
                   label={obra.nome}
                   value={obra.id}

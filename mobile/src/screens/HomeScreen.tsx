@@ -1,14 +1,6 @@
 import React from "react";
-import {
-  Image,
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Image, SafeAreaView, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from "react-native";
+import { AppText as Text } from "../components/AppTypography";
 import { useAuth } from "../contexts/AuthContext";
 
 import { isFaceTestApp, moduleTarget } from "../utils/moduleEnvironment";

@@ -35,6 +35,7 @@ test('abrir WebModule num APK de teste nao le tokens nem cria WebView de produca
   const ctx = { exports: {}, require(name) {
     if (name === 'react') return react;
     if (name === 'react-native') return { StyleSheet: { create: s => s }, SafeAreaView: 'SafeAreaView', Text: 'Text', View: 'View', ActivityIndicator: 'Spinner' };
+    if (name === '../components/AppTypography') return { AppText: 'Text' };
     if (name === 'expo-secure-store') return { getItemAsync: () => { reads++; return Promise.resolve('must-not-read'); } };
     if (name === 'react-native-webview') return { WebView: 'ProductionWebView' };
     if (name === '../contexts/AuthContext') return { useAuth: () => ({ user: { id: 1 }, signOut: () => {} }) };

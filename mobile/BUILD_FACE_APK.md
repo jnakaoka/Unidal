@@ -95,6 +95,22 @@ as flags da API facial/diárias. Os restantes módulos web de produção não s�
 no menu de testes. O modo normal de produção mantém os menus web existentes.
 
 Criar um cliente, criar uma obra associada a esse cliente e depois configurar a zona em
-**Diárias da equipa → Configurar obras e responsáveis**. Dentro do ecrã Obras, o botão
-**Atualizar lista de clientes** recupera um cliente acabado de criar. Não são precisas
+**Diárias da equipa → Configurar obras e responsáveis**. O ecrã Obras atualiza a lista automaticamente ao regressar do cadastro de clientes.
+Também permite atualizar manualmente e pesquisar o cliente pelo nome. Não são precisas
 novas tabelas, migração ou recadastro facial para esta correção; atualizar a API e o APK.
+
+## Legibilidade e atualização dos clientes
+
+Textos e campos nativos têm cores explícitas em fundo claro, incluindo placeholders e
+seletores de obra, sem depender da cor padrão do tema Android. Os botões mantêm texto
+branco sobre azul. O cliente da obra é escolhido numa lista pesquisável por nome.
+
+Regressar de criar um cliente atualiza a lista da obra automaticamente. A lista distingue
+carregamento, erro e ausência de clientes; uma falha ao listar obras não apaga clientes
+já recebidos. O novo registo confirmado pelo servidor continua visível se a atualização
+seguinte perder a rede. Esta correção altera apenas o APK, sem mudanças no banco/API.
+
+Após reaplicar as configurações locais, executar `npm install`, `npx tsc --noEmit`,
+`node --test tests/*.test.cjs` e `npx expo-doctor` antes do novo build. O teste de ecrã
+usa react-test-renderer 19.1.0 (dependência de desenvolvimento alinhada com React 19.1.0).
+Validar também a legibilidade no Samsung em modo claro e escuro.

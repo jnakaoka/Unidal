@@ -1,15 +1,6 @@
 import React, { useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  TextInput,
-} from "react-native";
+import { ActivityIndicator, Image, Alert, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "../components/AppTypography";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { faceCaptureError } from "../utils/faceCapture";

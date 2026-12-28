@@ -1,5 +1,6 @@
 import React from "react";
-import { SafeAreaView, ScrollView, Text, View } from "react-native";
+import { SafeAreaView, ScrollView, View } from "react-native";
+import { AppText as Text } from "../components/AppTypography";
 
 export default function DashboardScreen() {
   const stats = {

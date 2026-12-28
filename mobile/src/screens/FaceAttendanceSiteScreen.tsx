@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, TouchableOpacity } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "../components/AppTypography";
 import { Picker } from '@react-native-picker/picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { attendanceError, Employee, faceAttendanceApi as api, Site } from '../services/faceAttendance';
@@ -33,9 +34,9 @@ export default function FaceAttendanceSiteScreen({ navigation }: any) {
     try { await action(); } catch (e) { Alert.alert('Não foi possível guardar', attendanceError(e)); } finally { setBusy(false); }
   }
   const button = (label: string, action: () => void) => <TouchableOpacity disabled={busy} style={styles.button} onPress={action}><Text style={styles.buttonText}>{label}</Text></TouchableOpacity>;
-  return <SafeAreaView style={{ flex: 1 }} edges={['bottom', 'left', 'right']}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+  return <SafeAreaView style={{ flex: 1, backgroundColor: "#f5f6f8" }} edges={['bottom', 'left', 'right']}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
     <Text style={styles.heading}>Localização da obra</Text><Text>Configure o centro e a zona permitida. Apenas administradores podem alterar estes dados.</Text>
-    <Picker enabled={!busy} selectedValue={obraId} onValueChange={select}><Picker.Item label="Selecione a obra" value={0} />{obras.map(o => <Picker.Item key={o.id} label={o.name} value={o.id} />)}</Picker>
+    <Picker style={{ color: "#111827", backgroundColor: "#ffffff" }} dropdownIconColor="#111827" mode="dropdown" enabled={!busy} selectedValue={obraId} onValueChange={select}><Picker.Item color="#111827" style={{ backgroundColor: "#ffffff" }} label="Selecione a obra" value={0} />{obras.map(o => <Picker.Item color="#111827" style={{ backgroundColor: "#ffffff" }} key={o.id} label={o.name} value={o.id} />)}</Picker>
     <Text>Latitude</Text><TextInput editable={!busy} style={styles.input} value={latitude} onChangeText={setLatitude} keyboardType="numbers-and-punctuation" />
     <Text>Longitude</Text><TextInput editable={!busy} style={styles.input} value={longitude} onChangeText={setLongitude} keyboardType="numbers-and-punctuation" />
     {button('Usar a minha localização como centro', () => run(async () => { const fix = await freshLocation(); setLatitude(String(fix.latitude)); setLongitude(String(fix.longitude)); Alert.alert('Centro obtido', 'Precisão GPS: ±' + fix.accuracy_m.toFixed(0) + ' m. Confirme se está no centro da obra antes de guardar.'); }))}

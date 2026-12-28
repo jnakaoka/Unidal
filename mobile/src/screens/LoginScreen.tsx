@@ -1,14 +1,6 @@
 import React, { useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, SafeAreaView, TouchableOpacity, View } from "react-native";
+import { AppText as Text, AppTextInput as TextInput } from "../components/AppTypography";
 import { useAuth } from "../contexts/AuthContext";
 
 export default function LoginScreen() {

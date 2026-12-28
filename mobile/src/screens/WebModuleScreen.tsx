@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, SafeAreaView, StyleSheet, View } from "react-native";
+import { AppText as Text } from "../components/AppTypography";
 import * as SecureStore from "expo-secure-store";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../contexts/AuthContext";
