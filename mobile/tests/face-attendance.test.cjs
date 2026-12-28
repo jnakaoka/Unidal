@@ -68,3 +68,10 @@ test('localizacao exige permissao, GPS ligado e leitura recente nao simulada', a
   await assert.rejects(loadLocation({ position: { timestamp: Date.now() - 60000 } }).freshLocation(), /recente/);
   assert.equal((await loadLocation().freshLocation()).latitude, 39.7);
 });
+
+test('sessao de diaria nao envia entrada, saida, horas ou data escolhida pelo cliente', async () => {
+  const app = load();
+  await app.faceAttendanceApi.start('session', 7);
+  assert.deepEqual(JSON.parse(JSON.stringify(app.calls[0].args[1])), { id: 'session', obra_id: 7 });
+  assert.equal(app.dailyDateLabel('2026-12-28'), '28/12/2026');
+});

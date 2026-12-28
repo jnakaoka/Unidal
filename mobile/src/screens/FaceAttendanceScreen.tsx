@@ -4,7 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/AuthContext';
-import { attendanceError, CaptureSession, Employee, faceAttendanceApi as api, Site } from '../services/faceAttendance';
+import { attendanceError, dailyDateLabel, CaptureSession, Employee, faceAttendanceApi as api, Site } from '../services/faceAttendance';
 import { freshLocation, sessionRequestId } from '../utils/attendanceLocation';
 
 export default function FaceAttendanceScreen({ navigation }: any) {
@@ -21,7 +21,6 @@ export default function FaceAttendanceScreen({ navigation }: any) {
   const [history, setHistory] = useState<CaptureSession[]>([]);
   const [site, setSite] = useState<Site | null>(null);
   const [session, setSession] = useState<CaptureSession | null>(null);
-  const [kind, setKind] = useState<CaptureSession['kind']>('entrada');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Employee[]>([]);
   const [selected, setSelected] = useState<Employee | null>(null);
@@ -72,7 +71,7 @@ export default function FaceAttendanceScreen({ navigation }: any) {
       setFeedback('A validar rosto e localização…');
       try {
         const row = await api.capture(current.id, person.id, photo.uri, fix);
-        if (mounted.current) { setSession(row); setSelected(null); setReady(false); setQuery(''); setFeedback(person.name + ' validado. Ponto ainda por confirmar.'); }
+        if (mounted.current) { setSession(row); setSelected(null); setReady(false); setQuery(''); setFeedback(person.name + ' validado. Diária ainda por confirmar.'); }
       } catch (e) {
         // Uma resposta pode perder-se depois de o servidor aceitar: recuperar antes de repetir.
         try { await refresh(current.id); } catch { /* a lista original mantém-se disponível */ }
@@ -83,11 +82,11 @@ export default function FaceAttendanceScreen({ navigation }: any) {
   function confirm() {
     if (!session || !session.captures.length) return;
     const current = session;
-    Alert.alert('Confirmar marcações de ' + current.kind, current.obra_name + '\n\n' + current.captures.map(c => c.user_name + ' · ' + new Date(c.captured_at).toLocaleTimeString('pt-PT')).join('\n') + '\n\nCada ponto usará a hora da respetiva captura validada.', [
-      { text: 'Voltar', style: 'cancel' }, { text: 'Registar pontos', onPress: () => run(async () => {
-        try { setSession(await api.complete(current)); setFeedback('Todos os pontos foram registados.'); }
+    Alert.alert('Confirmar diárias de ' + dailyDateLabel(current.work_date), current.obra_name + '\n\n' + current.captures.map(c => c.user_name).join('\n') + '\n\nSerá confirmada uma diária por funcionário nesta obra e data. As horas das capturas ficam apenas para auditoria.', [
+      { text: 'Voltar', style: 'cancel' }, { text: 'Confirmar diárias', onPress: () => run(async () => {
+        try { setSession(await api.complete(current)); setFeedback('Todas as diárias foram confirmadas.'); }
         catch (e) {
-          try { const latest = await refresh(current.id); if (latest.status === 'completed') { setFeedback('Todos os pontos foram registados.'); return; } } catch { /* preservar para repetir */ }
+          try { const latest = await refresh(current.id); if (latest.status === 'completed') { setFeedback('Todas as diárias foram confirmadas.'); return; } } catch { /* preservar para repetir */ }
           throw e;
         }
       }) },
@@ -100,20 +99,19 @@ export default function FaceAttendanceScreen({ navigation }: any) {
 
   return <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.title}>Ponto da equipa</Text>
+      <Text style={styles.title}>Diárias da equipa</Text>
       <Text style={styles.feedback} accessibilityLiveRegion="polite">{feedback}</Text>
       {busy && <ActivityIndicator size="large" />}
       {!session ? <>
-        {pending.length > 0 && <View style={styles.card}><Text style={styles.heading}>Retomar capturas pendentes</Text>{pending.map(p => <View key={p.id}>{button(p.obra_name + ' · ' + p.kind + ' · ' + p.captures.length + ' validados', () => run(async () => { await refresh(p.id); setFeedback('Sessão recuperada. Reveja os funcionários antes de concluir.'); }))}</View>)}</View>}
-        {history.length > 0 && <View style={styles.card}><Text style={styles.heading}>Últimas sessões concluídas</Text>{history.map(h => <View key={h.id}>{button(h.obra_name + ' · ' + h.kind + ' · ' + (h.completed_at ? new Date(h.completed_at).toLocaleString('pt-PT') : ''), () => run(async () => { await refresh(h.id); setFeedback('Pontos já registados. Não é necessário repetir as capturas.'); }))}</View>)}</View>}
+        {pending.length > 0 && <View style={styles.card}><Text style={styles.heading}>Retomar capturas pendentes</Text>{pending.map(p => <View key={p.id}>{button(p.obra_name + ' · ' + dailyDateLabel(p.work_date) + ' · ' + p.captures.length + ' validados', () => run(async () => { await refresh(p.id); setFeedback('Sessão recuperada. Reveja os funcionários antes de concluir.'); }))}</View>)}</View>}
+        {history.length > 0 && <View style={styles.card}><Text style={styles.heading}>Últimas sessões concluídas</Text>{history.map(h => <View key={h.id}>{button(h.obra_name + ' · ' + dailyDateLabel(h.work_date) + ' · ' + (h.completed_at ? new Date(h.completed_at).toLocaleString('pt-PT') : ''), () => run(async () => { await refresh(h.id); setFeedback('Diárias já confirmadas. Não é necessário repetir as capturas.'); }))}</View>)}</View>}
         <Text style={styles.heading}>Obra</Text>
         {sites.map(s => <TouchableOpacity disabled={busy} key={s.obra_id} style={[styles.card, site?.obra_id === s.obra_id && styles.chosen]} onPress={() => { startId.current = sessionRequestId(); setSite(s); }}><Text>{s.name}</Text></TouchableOpacity>)}
         {!sites.length && <Text>Nenhuma obra configurada ou autorizada. Peça a configuração a um administrador.</Text>}
-        <View style={styles.row}>{button(kind === 'entrada' ? '✓ Entrada' : 'Entrada', () => { setKind('entrada'); startId.current = sessionRequestId(); })}{button(kind === 'saida' ? '✓ Saída' : 'Saída', () => { setKind('saida'); startId.current = sessionRequestId(); })}</View>
-        {button('Iniciar capturas', () => run(async () => { if (site) { setSession(await api.start(startId.current, site.obra_id, kind)); setFeedback('Pesquise o funcionário pelo nome.'); } }), !site)}
+        {button('Iniciar capturas da diária', () => run(async () => { if (site) { setSession(await api.start(startId.current, site.obra_id)); setFeedback('Pesquise o funcionário pelo nome.'); } }), !site)}
         {isAdmin && button('Configurar obras e responsáveis', () => navigation.navigate('FaceAttendanceSite'))}
       </> : <>
-        <View style={styles.card}><Text style={styles.heading}>{session.obra_name} · {session.kind}</Text><Text>{session.status === 'completed' ? 'Pontos registados' : session.status === 'cancelled' ? 'Sessão cancelada' : 'Capturas pendentes de confirmação'}</Text></View>
+        <View style={styles.card}><Text style={styles.heading}>{session.obra_name} · {dailyDateLabel(session.work_date)}</Text><Text>{session.status === 'completed' ? 'Diárias confirmadas' : session.status === 'cancelled' ? 'Sessão cancelada' : 'Capturas pendentes de confirmação'}</Text></View>
         {session.status === 'open' && <>
           {button('Atualizar sessão', () => run(async () => { await refresh(session.id); setFeedback('Lista atualizada.'); }))}
           <TextInput style={styles.input} placeholder="Pesquisar funcionário pelo nome" value={query} editable={!busy} onChangeText={v => { setQuery(v); setSelected(null); setReady(false); }} />
@@ -129,11 +127,11 @@ export default function FaceAttendanceScreen({ navigation }: any) {
             </>}
           </View>}
         </>}
-        <Text style={styles.heading}>{session.captures.length} funcionário(s) {session.status === 'completed' ? 'registado(s)' : 'validado(s), por confirmar'}</Text>
-        {session.captures.map(c => <View key={c.id} style={styles.card}><Text style={styles.heading}>{c.user_name}</Text><Text>{new Date(c.captured_at).toLocaleTimeString('pt-PT')} · distância {c.distance_m.toFixed(0)} m · precisão ±{c.accuracy_m.toFixed(0)} m</Text>{session.status === 'open' && button('Retirar da lista', () => run(async () => { setSession(await api.remove(session.id, c.id)); }))}</View>)}
+        <Text style={styles.heading}>{session.captures.length} funcionário(s) {session.status === 'completed' ? 'com diária confirmada' : 'validado(s), por confirmar'}</Text>
+        {session.captures.map(c => <View key={c.id} style={styles.card}><Text style={styles.heading}>{c.user_name}</Text><Text>Captura (auditoria): {new Date(c.captured_at).toLocaleTimeString('pt-PT')} · distância {c.distance_m.toFixed(0)} m · precisão ±{c.accuracy_m.toFixed(0)} m</Text>{session.status === 'open' && button('Retirar da lista', () => run(async () => { setSession(await api.remove(session.id, c.id)); }))}</View>)}
         {session.status === 'open' ? <>
-          {button('Concluir capturas e registar pontos', confirm, !session.captures.length)}
-          {button('Cancelar sessão', () => Alert.alert('Cancelar capturas?', 'Nenhum ponto será registado.', [{ text: 'Voltar', style: 'cancel' }, { text: 'Cancelar sessão', style: 'destructive', onPress: () => run(async () => { setSession(await api.cancel(session.id)); }) }]))}
+          {button('Concluir capturas e confirmar diárias', confirm, !session.captures.length)}
+          {button('Cancelar sessão', () => Alert.alert('Cancelar capturas?', 'Nenhuma diária será confirmada.', [{ text: 'Voltar', style: 'cancel' }, { text: 'Cancelar sessão', style: 'destructive', onPress: () => run(async () => { setSession(await api.cancel(session.id)); }) }]))}
         </> : button('Nova sessão', () => { startId.current = sessionRequestId(); if (session.status === 'completed') setHistory(h => [session, ...h.filter(x => x.id !== session.id)].slice(0, 20)); setSession(null); setPending(pending.filter(p => p.id !== session.id)); setQuery(''); setSelected(null); setFeedback('Selecione a obra para a próxima sessão.'); })}
       </>}
     </ScrollView>

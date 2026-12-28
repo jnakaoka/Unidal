@@ -77,7 +77,7 @@ def employees(q: str = Query(min_length=2, max_length=100), session_id: UUID = Q
 
 @router.get('/sessions')
 def sessions(db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
-    rows = db.query(FaceAttendanceSession).filter_by(leader_id=actor.id, status='open').filter(
+    rows = db.query(FaceAttendanceSession).filter_by(leader_id=actor.id, status='open', kind='diaria').filter(
         FaceAttendanceSession.expires_at > service.now()).order_by(FaceAttendanceSession.started_at.desc()).all()
     return [service.snapshot(db, r) for r in rows
             if service.admin(actor) or actor.id in (db.get(FaceAttendanceSite, r.obra_id).leader_ids)]
@@ -85,7 +85,7 @@ def sessions(db: Session = Depends(get_db), actor: User = Depends(require_attend
 
 @router.get('/history')
 def history(db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
-    rows = db.query(FaceAttendanceSession).filter_by(leader_id=actor.id, status='completed').order_by(
+    rows = db.query(FaceAttendanceSession).filter_by(leader_id=actor.id, status='completed', kind='diaria').order_by(
         FaceAttendanceSession.completed_at.desc()).limit(20).all()
     return [service.snapshot(db, r) for r in rows
             if service.admin(actor) or actor.id in db.get(FaceAttendanceSite, r.obra_id).leader_ids]
@@ -97,11 +97,13 @@ def create_session(payload: SessionCreate, db: Session = Depends(get_db), actor:
     existing = db.get(FaceAttendanceSession, str(payload.id))
     if existing:
         row = service.session_for(db, payload.id, actor)
-        if row.obra_id != payload.obra_id or row.kind != payload.kind:
+        if row.obra_id != payload.obra_id:
             raise HTTPException(409, 'Identificador de sessão já utilizado.')
         return service.snapshot(db, row)
+    started_at = service.now()
     row = FaceAttendanceSession(id=str(payload.id), leader_id=actor.id, obra_id=payload.obra_id,
-        kind=payload.kind, status='open', started_at=service.now(), expires_at=service.now()+timedelta(hours=4))
+        kind='diaria', work_date=service.daily_date(started_at), status='open',
+        started_at=started_at, expires_at=started_at+timedelta(hours=4))
     db.add(row)
     db.commit()
     return service.snapshot(db, row)
@@ -123,6 +125,7 @@ async def capture(session_id: UUID, user_id: int = Form(gt=0), location: str = F
         raise HTTPException(422, 'Leitura GPS inválida.')
     row = service.session_for(db, session_id, actor)
     service.require_open(row)
+    service.require_capture_date(row, received_at)
     service.validate_location(service.site_for(db, row.obra_id, actor), fix, received_at)
     image_bytes = await _read_face_image(image)
     embedding, _, _ = await _run_face_engine('attendance_capture', engine.extract_embedding, image_bytes)
@@ -149,7 +152,7 @@ def complete(session_id: UUID, payload: SessionComplete, db: Session = Depends(g
 def cancel(session_id: UUID, db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
     row = service.session_for(db, session_id, actor, lock=True)
     if row.status == 'completed':
-        raise HTTPException(409, 'Os pontos desta sessão já foram registados.')
+        raise HTTPException(409, 'As diárias desta sessão já foram confirmadas.')
     row.status = 'cancelled'
     db.commit()
     return service.snapshot(db, row)

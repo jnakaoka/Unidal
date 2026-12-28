@@ -41,7 +41,7 @@ export default function FaceAttendanceSiteScreen({ navigation }: any) {
     {button('Usar a minha localização como centro', () => run(async () => { const fix = await freshLocation(); setLatitude(String(fix.latitude)); setLongitude(String(fix.longitude)); Alert.alert('Centro obtido', 'Precisão GPS: ±' + fix.accuracy_m.toFixed(0) + ' m. Confirme se está no centro da obra antes de guardar.'); }))}
     <Text>Raio permitido (10 a 1000 metros)</Text><TextInput editable={!busy} style={styles.input} value={radius} onChangeText={setRadius} keyboardType="numeric" />
     <Text>Precisão GPS máxima (1 a 100 metros; menor que o raio)</Text><TextInput editable={!busy} style={styles.input} value={accuracy} onChangeText={setAccuracy} keyboardType="numeric" />
-    <Text style={styles.heading}>Chefes autorizados nesta obra</Text><Text>Os administradores mantêm acesso. Selecione os operadores que podem marcar pontos nesta obra.</Text>
+    <Text style={styles.heading}>Chefes autorizados nesta obra</Text><Text>Os administradores mantêm acesso. Selecione os operadores que podem confirmar diárias nesta obra.</Text>
     <TextInput editable={!busy} style={styles.input} placeholder="Pesquisar responsável pelo nome" value={query} onChangeText={setQuery} />
     {leaders.filter(l => leaderIds.includes(l.id) || query.trim().length >= 2 && l.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(l => <TouchableOpacity disabled={busy} key={l.id} style={styles.input} onPress={() => setLeaderIds(ids => ids.includes(l.id) ? ids.filter(x => x !== l.id) : [...ids, l.id])}><Text>{leaderIds.includes(l.id) ? '✓ ' : ''}{l.name} · {l.empresa}</Text></TouchableOpacity>)}
     {busy && <ActivityIndicator />}

@@ -3,12 +3,12 @@ import { api } from './api';
 export type Employee = { id: number; name: string; empresa: string };
 export type Site = { obra_id: number; name: string; latitude: number; longitude: number; radius_m: number; max_accuracy_m: number; leader_ids: number[] };
 export type Capture = { id: string; user_id: number; user_name: string; captured_at: string; distance_m: number; accuracy_m: number };
-export type CaptureSession = { id: string; obra_id: number; obra_name: string; kind: 'entrada' | 'saida'; status: 'open' | 'completed' | 'cancelled'; expires_at: string; completed_at: string | null; captures: Capture[] };
+export type CaptureSession = { id: string; obra_id: number; obra_name: string; work_date: string; status: 'open' | 'completed' | 'cancelled'; expires_at: string; completed_at: string | null; captures: Capture[] };
 export type LocationFix = { latitude: number; longitude: number; accuracy_m: number; timestamp: string; mocked: boolean };
 
 function guard() {
   const url = process.env.EXPO_PUBLIC_API_BASE_URL;
-  if (process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED !== 'true' || !url) throw new Error('Configure a API de testes para marcar pontos faciais.');
+  if (process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED !== 'true' || !url) throw new Error('Configure a API de testes para confirmar diárias.');
   const hostname = new URL(url).hostname.toLowerCase();
   if (hostname === 'api.unidal.pt') throw new Error('Marcações experimentais bloqueadas na API de produção.');
 }
@@ -31,7 +31,7 @@ export const faceAttendanceApi = {
     guard();
     return (await api.put('/face-attendance/sites/' + obraId, data)).data;
   },
-  start: (id: string, obraId: number, kind: CaptureSession['kind']) => post<CaptureSession>('/sessions', { id, obra_id: obraId, kind }),
+  start: (id: string, obraId: number) => post<CaptureSession>('/sessions', { id, obra_id: obraId }),
   async capture(sessionId: string, userId: number, uri: string, location: LocationFix) {
     guard();
     const form = new FormData();
@@ -54,4 +54,8 @@ export function attendanceError(error: any): string {
   if (typeof detail === 'string') return detail;
   if (error?.code === 'ECONNABORTED' || !error?.response && error?.isAxiosError) return 'Ligação interrompida. Atualize a sessão antes de repetir; os funcionários já validados continuam guardados.';
   return error?.message || 'Não foi possível concluir. Tente novamente.';
+}
+
+export function dailyDateLabel(value: string) {
+  return value.split('-').reverse().join('/');
 }

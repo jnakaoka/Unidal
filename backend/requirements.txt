@@ -19,3 +19,6 @@ openpyxl
 # YuNet/SFace (OpenCV DNN); versões fixadas para reprodutibilidade
 numpy>=1.26,<3
 opencv-contrib-python-headless>=4.10,<5
+
+# Data da diária no fuso da obra/instalação, incluindo imagens Python slim
+tzdata>=2025.1

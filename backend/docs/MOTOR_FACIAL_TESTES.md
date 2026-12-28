@@ -61,77 +61,89 @@ Manter o cadastro de referência fixo durante as tentativas; não recadastrar a 
 
 Registar apenas caso, resultado, referência e semelhança/limiar numa avaliação consentida. Avaliar falsas aceitações e falsas rejeições antes de decidir um limiar operacional. Os testes automatizados usam vetores sintéticos e SQLite em memória; não medem precisão biométrica com pessoas reais. Este fluxo ainda não fornece prova de vida, identificação 1:N, autenticação autónoma nem registo de ponto.
 
-## Sessões de ponto da equipa (experimental, por nome)
+## Diárias da equipa (experimental, por nome)
 
-O chefe escolhe obra e entrada/saída, pesquisa o funcionário pelo nome (ignora acentos),
-seleciona o nome e captura o rosto. A comparação continua **1:1**, apenas com esse perfil;
-não existe pesquisa de identidade por imagem. A câmara traseira é a predefinida.
+O chefe escolhe a obra, pesquisa e seleciona cada funcionário pelo nome, captura e valida
+rosto/GPS, revê a lista e toca em **Concluir capturas e confirmar diárias**. Não existem
+entrada, saída, intervalo ou cálculo de horas. Cada confirmação representa uma diária
+por funcionário/obra/data. A pesquisa continua 1:1 e não identifica pessoas pela imagem.
 
-As novas rotas `/face-attendance` exigem as duas flags `FACE_BIOMETRICS_ENABLED=true` e
+### Data e auditoria
+
+A data da sessão é definida pelo servidor ao iniciar, no fuso `FACE_ATTENDANCE_TIMEZONE`
+(predefinido `Europe/Lisbon`), e apresentada na app. O cliente não pode escolher ou
+alterar a data. `work_date` identifica a diária. As horas UTC de receção das capturas e
+de conclusão ficam apenas na auditoria, sem efeito em duração ou remuneração. A coluna
+histórica `marked_at` conserva o instante da validação para auditoria; não é entrada ou saída.
+
+A sessão expira ao fim de 4 horas. Se o dia mudar, não aceita novas capturas na lista
+antiga; permite concluir as capturas já validadas com a data original, dentro do prazo.
+Para o novo dia, iniciar outra sessão. Não há retroativos neste módulo experimental.
+
+### Segurança do fluxo e duplicados
+
+As rotas `/face-attendance` exigem as duas flags `FACE_BIOMETRICS_ENABLED=true` e
 `FACE_ATTENDANCE_ENABLED=true`, autenticação e conta/perfil ativos. Administradores
 configuram o centro GPS, raio (10–1000 m), precisão máxima (1–100 m, inferior ao raio)
 e operadores autorizados em cada obra. Um operador não atribuído não pode iniciar,
-consultar ou concluir capturas dessa obra. Cada sessão pertence apenas ao seu criador.
+consultar ou concluir capturas dessa obra. Cada sessão pertence ao seu criador.
 As rotas anteriores de cadastro/revogação continuam exclusivas de administrador.
 
 Cada captura exige leitura GPS recente (até 60 s, tolerância futura 15 s), sem indicador
 de localização simulada, com precisão aceite e distância ao centro **mais a precisão**
-dentro do raio. O servidor recebe a posição em conjunto com a fotografia e decide.
-Não é usado EXIF, uma localização fixa da abertura da sessão nem a hora escolhida pelo
-cliente. A hora UTC do ponto é a receção da captura no servidor, antes da inferência;
-a hora de conclusão é guardada separadamente. A lista aberta expira ao fim de 4 horas.
+dentro do raio. O servidor recebe a posição com a fotografia e decide. Não usa EXIF nem
+a hora indicada pelo cliente para determinar a diária.
 
-`face_attendance_captures` guarda rascunhos validados, coordenadas, precisão, semelhança,
-limiar e referência do perfil, **sem imagens nem novos templates faciais**. Só
-`POST /sessions/{id}/complete`, com a lista exata que o chefe reviu, cria os pontos em
-`face_attendance_marks`, numa única transação. Não há gravação parcial. O servidor
-revalida perfis ativos e a zona vigente antes de concluir. Remover uma captura não cria
-ponto. Repetir a conclusão devolve o resultado anterior sem duplicar pontos. Um timeout
-na captura exige atualizar a sessão; ela pode ter sido guardada apesar da perda da resposta.
-As listas podem ser retomadas depois de sair do ecrã, reiniciar a app ou perder a rede.
+`face_attendance_captures` guarda rascunhos validados e metadados de auditoria, sem imagens
+nem novos templates. Só `POST /sessions/{id}/complete`, com a lista exata que o chefe reviu,
+cria as diárias em `face_attendance_marks`, numa única transação. Não há confirmação parcial.
+O servidor revalida perfis e a zona vigente antes de concluir. Remover uma captura não
+confirma diária. Repetir a conclusão devolve o resultado anterior sem duplicar.
 
-As marcações de entrada/saída são eventos próprios; **não inventam horas trabalhadas nem
-alteram os apontamentos diários existentes**. Não há cálculo automático de duração,
-associação entrada/saída, processamento offline ou integração com salários/relatórios
-antigos nesta fase. Os pontos e os rascunhos preservam os responsáveis e os vínculos à
-obra para auditoria. Definir retenção antes de dados operacionais.
+Além da idempotência da sessão, um índice único por `(user_id, obra_id, work_date)` impede
+segunda diária do mesmo funcionário/obra/data, mesmo com outra sessão ou outro chefe.
+Se uma diária já foi confirmada entre a captura e a conclusão, o lote é recusado por
+inteiro; o chefe retira o funcionário já confirmado e revê os restantes. Uma falha de
+rede exige atualizar a lista antes de repetir. Sessões pendentes e as últimas 20 concluídas
+podem ser recuperadas na app após reinício.
+
+As diárias são separadas dos apontamentos diários existentes. Não há cálculo de duração,
+valor monetário, salários, integração automática com relatórios antigos ou gravação
+offline nesta fase. Definir retenção antes de dados operacionais.
 
 ### Atualização no portátil (apenas compose facial)
 
-O volume local `/app/alembic` pode sobrepor o diretório de migrations do backend.
-Para a baseline isolada já usada no portátil, o comando abaixo cria **somente as quatro
-novas tabelas** e recusa qualquer base diferente de `unidal_face_mobile`. Não faz stamp,
-não apaga perfis existentes e não tenta reaplicar a cadeia histórica de migrations.
+Não usar o APK antigo de entrada/saída para esta versão. Depois de preservar e reaplicar
+as configurações locais, atualizar a API e repetir o preparador na base isolada:
 
 ```bash
 docker compose --env-file .env.face-mobile -f docker-compose.face-mobile.yml up -d --build api-mobile
 docker compose --env-file .env.face-mobile -f docker-compose.face-mobile.yml exec api-mobile python scripts/setup_face_attendance.py
 ```
 
-A migration Alembic `a26c12280100` também descreve as mesmas quatro tabelas para bases
-com histórico completo, descendente de `f83a2d6c9100`. Não usar os dois procedimentos
-sobre a mesma base nem executar um upgrade em produção como parte deste ensaio.
+O preparador recusa bases diferentes de `unidal_face_mobile`. Se as quatro tabelas já
+existirem, acrescenta apenas as duas colunas `work_date` e o índice único. É repetível e
+preserva cadastros, configuração das obras e eventos legados. Não inventa datas para
+entrada/saída: os registos antigos mantêm `work_date=NULL` e não contam como diárias.
+As sessões legadas não são oferecidas no módulo novo e não podem confirmar diárias.
 
-O novo APK precisa de `expo-location` compatível com SDK 54 (`~19.0.8`) e do plugin
-`expo-location` em `app.json`; solicita apenas localização durante utilização, sem
-serviço ou rastreamento em segundo plano. Preservar os IPs, package Android,
-projectId EAS e permissões locais ao reaplicar o stash. Rever conflitos em package.json,
-package-lock.json e app.json. Após resolver o merge: `npx expo install expo-location`,
-`npx tsc --noEmit`, `npx expo-doctor` e novo build `faceTest`.
+Em bases com histórico Alembic completo, `a26c12280100` cria as quatro tabelas e
+`b26c12280200` faz a correção aditiva das diárias. Não usar os dois procedimentos de
+migração/preparação na mesma base nem executar upgrade em produção como parte do ensaio.
 
-Na app, entrar como admin → **Ponto da equipa → Configurar obras e responsáveis**.
-Guardar a zona com coordenadas confirmadas ou GPS no centro da obra. Depois iniciar
-uma sessão, validar duas pessoas, verificar que nada foi marcado, retirar/repetir uma
-captura e concluir. Testar fora da zona, precisão insuficiente, rosto errado, conta sem
-permissão, perda de resposta e conclusão repetida. Conferir os eventos na tabela
-`face_attendance_marks`, ligados à auditoria em `face_attendance_captures`.
+O APK usa `expo-location ~19.0.8` no SDK 54 e o respetivo plugin, apenas com permissão em
+primeiro plano. Não há rastreamento de fundo. Preservar IPs, package Android, projectId
+EAS e permissões locais. Após resolver conflitos, validar e gerar novo build `faceTest`.
 
-O GPS atesta a posição reportada pelo telemóvel, não prova a presença física do
-funcionário. O indicador de localização simulada não é proteção contra adulteração.
-A prova de vida continua pendente; este fluxo mantém-se experimental e não é uma
-validação de segurança para entrada em produção.
+Na app, admin → **Diárias da equipa → Configurar obras e responsáveis**. Selecionar
+uma obra existente, guardar zona e responsáveis. O chefe inicia a sessão, valida duas
+pessoas e confirma **as diárias** no fim. Testar rosto errado, fora da zona, precisão
+insuficiente, falta de permissão, perda de resposta e duplicado entre chefes/sessões.
+As horas das capturas são apresentadas como auditoria; a data da diária é explícita.
 
-Testes isolados (sem MySQL externo):
+O GPS atesta a posição reportada pelo telemóvel, não prova presença física do funcionário.
+O indicador de posição simulada não protege contra adulteração. A prova de vida continua
+pendente; o fluxo mantém-se experimental.
 
 ```bash
 PYTHONPATH=backend python -m pytest --noconftest backend/tests/test_face_attendance.py backend/tests/test_face_engine.py backend/tests/test_face_enrollment_api.py backend/tests/test_face_verification.py -q

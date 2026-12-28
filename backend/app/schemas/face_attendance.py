@@ -1,5 +1,3 @@
-from datetime import datetime
-from typing import Literal
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, AwareDatetime
 
@@ -26,7 +24,6 @@ class SessionCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
     id: UUID
     obra_id: int = Field(gt=0)
-    kind: Literal['entrada', 'saida']
 
 
 class SessionComplete(BaseModel):

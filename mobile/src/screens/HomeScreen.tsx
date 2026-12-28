@@ -157,7 +157,7 @@ export default function HomeScreen({ navigation }: any) {
         {["admin", "operador"].includes(perfil) && process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === "true" && (
           <TouchableOpacity style={styles.moduleCard} onPress={() => navigation.navigate("FaceAttendance")}>
             <View style={styles.faceIconBox}><Text style={styles.iconText}>✓</Text></View>
-            <View style={styles.moduleText}><Text style={styles.moduleTitle}>Ponto da equipa</Text>
+            <View style={styles.moduleText}><Text style={styles.moduleTitle}>Diárias da equipa</Text>
               <Text style={styles.moduleSubtitle}>Capturas por obra e confirmação em conjunto</Text></View>
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>

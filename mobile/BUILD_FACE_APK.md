@@ -58,27 +58,30 @@ Atualizar a API facial e instalar o novo APK; não há migração de base de dad
 
 O limiar inicial é 0,5 e pode ser definido na API isolada com `FACE_VERIFICATION_THRESHOLD` em `.env.face-mobile`. Um resultado positivo experimental não é prova de vida nem garantia de identidade. Aguardar a avaliação com pessoas autorizadas antes de associar este fluxo a horas, obra ou equipa.
 
-## Ponto da equipa: capturas e conclusão em lote
+## Diárias da equipa: capturas e confirmação em lote
 
-Esta fase está implementada no módulo **Ponto da equipa**; ver a secção de sessões em
-`backend/docs/MOTOR_FACIAL_TESTES.md` para preparar as quatro tabelas novas no compose
-facial. Não é necessário recadastrar perfis ativos. Requer novo APK com `expo-location`
-(`~19.0.8` no SDK 54) e plugin de localização em `app.json`. Depois de reaplicar as
-configurações locais, resolver conflitos e executar dentro de mobile:
+Esta versão confirma uma diária por funcionário/obra/data, sem entrada/saída nem cálculo
+de horas. A data vem do servidor (Europe/Lisbon por defeito); horas de captura e conclusão
+ficam apenas para auditoria. As diárias ainda não alimentam os apontamentos/relatórios antigos.
+
+Atualizar a API e repetir o preparador `scripts/setup_face_attendance.py` no compose
+facial, mesmo se as quatro tabelas já existirem; o procedimento aditivo está descrito em
+`backend/docs/MOTOR_FACIAL_TESTES.md`. Não apaga cadastros nem converte eventos legados.
+Depois de preservar configurações locais e resolver conflitos, dentro de mobile:
 
 ```bash
-npx expo install expo-location
 npx tsc --noEmit
 npx expo-doctor
 npx eas-cli build --platform android --profile faceTest
 ```
 
-Como administrador, configurar localização/raio/precisão e chefes autorizados por obra.
-O chefe escolhe obra e entrada/saída, pesquisa por nome, seleciona o funcionário e usa a
-câmara. As validações ficam pendentes; só **Concluir capturas e registar pontos**, após
-revisão dos nomes e horas, cria os pontos. A obra mantém-se para a sessão seguinte.
-A hora de cada captura é preservada. A lista é guardada no servidor e pode ser retomada;
-em falhas de rede, atualizar a sessão antes de repetir. Repetir a conclusão é seguro.
+Como administrador, abrir **Diárias da equipa → Configurar obras e responsáveis**.
+O chefe escolhe a obra, pesquisa cada funcionário por nome, valida rosto/GPS e revê a
+lista. Só **Concluir capturas e confirmar diárias** confirma o lote. A app mostra a data
+da diária e identifica os horários como auditoria. Uma segunda diária do mesmo funcionário
+na mesma obra/data é recusada, mesmo por outro chefe ou noutra sessão. Falhas não confirmam
+parcialmente a equipa. Atualizar a lista antes de repetir após falha de rede.
 
-Os eventos de ponto são separados dos apontamentos diários e ainda não calculam horas
-trabalhadas. Prova de vida e ensaios reais de GPS/permissões continuam pendentes.
+As capturas pendentes e últimas sessões concluídas são recuperáveis. Perfis faciais e
+configurações das obras continuam válidos. Prova de vida e ensaios reais de GPS/permissões
+continuam pendentes. Não usar o APK antigo de entrada/saída com o módulo corrigido.

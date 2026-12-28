@@ -62,7 +62,7 @@ def flow(monkeypatch):
     app.dependency_overrides[get_face_engine] = Engine
     with TestClient(app) as client:
         def start(**kw):
-            return client.post('/face-attendance/sessions', json={'id':str(uuid4()), 'obra_id':obra.id, 'kind':'entrada', **kw})
+            return client.post('/face-attendance/sessions', json={'id':str(uuid4()), 'obra_id':obra.id, **kw})
         def capture(sid, uid=None, data=b'photo', **fix_kw):
             fix = {'latitude':39.7, 'longitude':-8.8, 'accuracy_m':5, 'timestamp':datetime.now(timezone.utc).isoformat(), 'mocked':False, **fix_kw}
             import json
@@ -238,9 +238,14 @@ def test_migration_cria_e_remove_somente_tabelas_novas():
         Base.metadata.create_all(conn,tables=[t for t in Base.metadata.sorted_tables if t.name not in names])
         module.op=Operations(MigrationContext.configure(conn))
         module.upgrade()
+        spec2=importlib.util.spec_from_file_location('daily_migration', file.with_name('b26c12280200_daily_attendance.py'))
+        daily=importlib.util.module_from_spec(spec2);spec2.loader.exec_module(daily)
+        daily.op=module.op
+        daily.upgrade()
         for name in names:
             assert {c['name'] for c in inspect(conn).get_columns(name)}==set(Base.metadata.tables[name].columns.keys())
         assert len(inspect(conn).get_unique_constraints('face_attendance_captures'))==1
+        daily.downgrade()
         module.downgrade()
         assert not names.intersection(inspect(conn).get_table_names())
         assert 'users' in inspect(conn).get_table_names()
@@ -255,3 +260,115 @@ def test_historico_recupera_conclusao_apos_perda_de_resposta(flow):
     assert history[0]['captures']==row['captures']
     f.state.actor=f.leader
     assert f.client.get('/face-attendance/history').json()==[]
+
+
+def test_diaria_tem_data_do_servidor_sem_entrada_saida_ou_horas(flow):
+    from app.services.face_attendance import daily_date
+    f=flow;row=f.start().json()
+    assert row['work_date']==daily_date().isoformat()
+    assert 'kind' not in row and 'horas' not in row
+    assert f.start(kind='entrada').status_code==422
+    assert f.start(work_date='2020-01-01').status_code==422
+    row=f.capture(row['id']).json();assert f.complete(row).status_code==200
+    mark=f.db.query(FaceAttendanceMark).one()
+    assert mark.kind=='diaria' and mark.work_date.isoformat()==row['work_date']
+
+
+def test_impede_diaria_duplicada_entre_sessoes_e_chefes(flow):
+    f=flow;first=f.start().json();first=f.capture(first['id']).json()
+    f.state.actor=f.leader
+    second=f.start().json();second=f.capture(second['id']).json();second=f.capture(second['id'],f.target2.id).json()
+    f.state.actor=f.actor;assert f.complete(first).status_code==200
+    f.state.actor=f.leader
+    response=f.complete(second)
+    assert response.status_code==409 and 'já está confirmada' in response.text
+    assert f.db.query(FaceAttendanceMark).count()==1  # Maria não foi confirmada parcialmente
+    third=f.start().json()
+    assert f.capture(third['id']).status_code==409
+    assert f.db.query(FaceAttendanceCapture).filter_by(session_id=third['id']).count()==0
+    cid=next(c['id'] for c in second['captures'] if c['user_id']==f.target.id)
+    row=f.client.delete(f'/face-attendance/sessions/{second["id"]}/captures/{cid}').json()
+    assert f.complete(row).status_code==200
+    assert f.db.query(FaceAttendanceMark).count()==2
+
+
+def test_indice_da_base_impede_duas_diarias_mesmo_sem_rota(flow):
+    from sqlalchemy.exc import IntegrityError
+    f=flow;row=f.start().json();row=f.capture(row['id']).json();assert f.complete(row).status_code==200
+    first=f.db.query(FaceAttendanceMark).one()
+    other=f.start().json()
+    # Outra captura distinta não pode contornar a unicidade funcionário/obra/data.
+    capture=FaceAttendanceCapture(id=str(uuid4()),session_id=other['id'],user_id=f.target.id,user_name=f.target.name,
+        captured_at=first.marked_at,latitude=39.7,longitude=-8.8,accuracy_m=5,location_at=first.marked_at,
+        distance_m=0,similarity=1,threshold=.5,model_version='test',profile_stamp='unused')
+    f.db.add(capture);f.db.flush()
+    f.db.add(FaceAttendanceMark(capture_id=capture.id,session_id=other['id'],user_id=first.user_id,obra_id=first.obra_id,
+        leader_id=first.leader_id,kind='diaria',work_date=first.work_date,marked_at=first.marked_at,recorded_at=first.recorded_at))
+    with pytest.raises(IntegrityError):f.db.commit()
+    f.db.rollback();assert f.db.query(FaceAttendanceMark).count()==1
+
+
+def test_data_e_fuso_e_conclusao_depois_da_meia_noite(flow,monkeypatch):
+    from datetime import date
+    from app.services import face_attendance as service
+    f=flow
+    monkeypatch.setenv('FACE_ATTENDANCE_TIMEZONE','Europe/Lisbon')
+    before=datetime(2026,6,10,22,59)  # 23:59 em Portugal, horário de verão
+    monkeypatch.setattr(service,'now',lambda:before)
+    row=f.start().json();assert row['work_date']=='2026-06-10'
+    row=f.capture(row['id'],timestamp=before.replace(tzinfo=timezone.utc).isoformat()).json()
+    after=before+timedelta(minutes=2)
+    monkeypatch.setattr(service,'now',lambda:after)
+    assert service.daily_date()==date(2026,6,11)
+    assert f.capture(row['id'],f.target2.id,timestamp=after.replace(tzinfo=timezone.utc).isoformat()).status_code==409
+    assert f.complete(row).status_code==200
+    assert f.db.query(FaceAttendanceMark).one().work_date==date(2026,6,10)
+    next_row=f.start().json();next_row=f.capture(next_row['id'],timestamp=after.replace(tzinfo=timezone.utc).isoformat()).json()
+    assert f.complete(next_row).status_code==200
+    assert {m.work_date for m in f.db.query(FaceAttendanceMark).all()}=={date(2026,6,10),date(2026,6,11)}
+
+
+def test_sessoes_legadas_nao_se_transformam_em_diarias(flow):
+    f=flow
+    legacy=FaceAttendanceSession(id=str(uuid4()),leader_id=f.actor.id,obra_id=f.obra.id,kind='entrada',
+        work_date=None,status='open',started_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        expires_at=datetime.now(timezone.utc).replace(tzinfo=None)+timedelta(hours=1))
+    f.db.add(legacy);f.db.commit()
+    assert f.client.get('/face-attendance/sessions').json()==[]
+    response=f.client.get(f'/face-attendance/sessions/{legacy.id}')
+    assert response.status_code==409 and 'antiga' in response.text
+    assert f.db.query(FaceAttendanceMark).count()==0
+
+
+def test_preparacao_diaria_repetivel_preserva_legados():
+    from sqlalchemy import text, inspect
+    from app.services.face_attendance_schema import ensure_daily_schema
+    engine=create_engine('sqlite://')
+    with engine.begin() as conn:
+        conn.exec_driver_sql('CREATE TABLE face_attendance_sessions (id INTEGER PRIMARY KEY, kind VARCHAR(10))')
+        conn.exec_driver_sql('CREATE TABLE face_attendance_marks (id INTEGER PRIMARY KEY, user_id INTEGER, obra_id INTEGER, kind VARCHAR(10))')
+        conn.exec_driver_sql("INSERT INTO face_attendance_sessions VALUES (1,'entrada')")
+        conn.exec_driver_sql("INSERT INTO face_attendance_marks VALUES (1,7,9,'entrada'),(2,7,9,'saida')")
+        ensure_daily_schema(conn);ensure_daily_schema(conn)
+        assert conn.execute(text('SELECT kind, work_date FROM face_attendance_marks ORDER BY id')).all()==[('entrada',None),('saida',None)]
+        indexes=inspect(conn).get_indexes('face_attendance_marks')
+        assert len(indexes)==1 and indexes[0]['unique']==1
+    engine.dispose()
+
+
+def test_diaria_em_outra_obra_na_mesma_data_e_permitida(flow):
+    f=flow;row=f.start().json();row=f.capture(row['id']).json();assert f.complete(row).status_code==200
+    other_obra=Obra(nome='Obra B',cliente_id=f.obra.cliente_id)
+    f.db.add(other_obra);f.db.flush()
+    f.db.add(FaceAttendanceSite(obra_id=other_obra.id,latitude=39.7,longitude=-8.8,radius_m=100,
+        max_accuracy_m=30,leader_ids=[f.leader.id],updated_by=f.actor.id,updated_at=datetime.now(timezone.utc).replace(tzinfo=None)))
+    f.db.commit()
+    other=f.start(obra_id=other_obra.id).json();other=f.capture(other['id']).json()
+    assert f.complete(other).status_code==200
+    assert f.db.query(FaceAttendanceMark).count()==2
+
+
+def test_fuso_invalido_recusa_criacao_de_diaria(flow,monkeypatch):
+    monkeypatch.setenv('FACE_ATTENDANCE_TIMEZONE','Invalid/Timezone')
+    assert flow.start().status_code==503
+    assert flow.db.query(FaceAttendanceSession).count()==0

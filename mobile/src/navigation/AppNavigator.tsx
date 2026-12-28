@@ -51,7 +51,7 @@ function AppStack() {
         component={FaceEnrollmentScreen}
         options={{ title: "Cadastro Facial" }}
       />
-      <Stack.Screen name="FaceAttendance" component={FaceAttendanceScreen} options={{ title: "Ponto da equipa" }} />
+      <Stack.Screen name="FaceAttendance" component={FaceAttendanceScreen} options={{ title: "Diárias da equipa" }} />
       <Stack.Screen name="FaceAttendanceSite" component={FaceAttendanceSiteScreen} options={{ title: "Localização das obras" }} />
       <Stack.Screen
         name="FaceVerification"

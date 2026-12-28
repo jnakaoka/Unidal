@@ -1,5 +1,5 @@
-"""Rascunhos validados e marcações de ponto; nunca guardam fotografias."""
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, JSON, UniqueConstraint
+"""Rascunhos validados e confirmações de diárias; nunca guardam fotografias."""
+from sqlalchemy import Column, Integer, String, Float, Date, DateTime, ForeignKey, JSON, UniqueConstraint
 from app.database import Base
 
 
@@ -20,7 +20,8 @@ class FaceAttendanceSession(Base):
     id = Column(String(36), primary_key=True)
     leader_id = Column(Integer, ForeignKey('users.id', ondelete='RESTRICT'), nullable=False, index=True)
     obra_id = Column(Integer, ForeignKey('obras.id', ondelete='RESTRICT'), nullable=False)
-    kind = Column(String(10), nullable=False)
+    kind = Column(String(10), nullable=False, default='diaria')  # discrimina dados legados
+    work_date = Column(Date, nullable=True)  # NULL apenas em registos legados
     status = Column(String(12), nullable=False, default='open')
     started_at = Column(DateTime, nullable=False)
     expires_at = Column(DateTime, nullable=False)
@@ -48,12 +49,14 @@ class FaceAttendanceCapture(Base):
 
 class FaceAttendanceMark(Base):
     __tablename__ = 'face_attendance_marks'
+    __table_args__ = (UniqueConstraint('user_id', 'obra_id', 'work_date', name='uq_face_daily_person_site_date'),)
     id = Column(Integer, primary_key=True)
     capture_id = Column(String(36), ForeignKey('face_attendance_captures.id', ondelete='RESTRICT'), nullable=False, unique=True)
     session_id = Column(String(36), ForeignKey('face_attendance_sessions.id', ondelete='RESTRICT'), nullable=False, index=True)
     user_id = Column(Integer, ForeignKey('users.id', ondelete='RESTRICT'), nullable=False, index=True)
     obra_id = Column(Integer, ForeignKey('obras.id', ondelete='RESTRICT'), nullable=False)
     leader_id = Column(Integer, ForeignKey('users.id', ondelete='RESTRICT'), nullable=False)
-    kind = Column(String(10), nullable=False)
-    marked_at = Column(DateTime, nullable=False)
+    kind = Column(String(10), nullable=False, default='diaria')
+    work_date = Column(Date, nullable=True)  # NULL preserva eventos legados sem os converter
+    marked_at = Column(DateTime, nullable=False)  # hora de validação, só para auditoria
     recorded_at = Column(DateTime, nullable=False)

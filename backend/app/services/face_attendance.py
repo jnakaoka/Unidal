@@ -1,10 +1,12 @@
 """Validação no servidor, rascunhos recuperáveis e conclusão atómica/idempotente."""
 from datetime import datetime, timedelta, timezone
+import os
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from hashlib import sha256
 from math import asin, cos, radians, sin, sqrt
 from uuid import uuid4
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from app.models.face_attendance import FaceAttendanceSite, FaceAttendanceSession, FaceAttendanceCapture, FaceAttendanceMark
 from app.models.face_profile import FaceProfile
 from app.models.obra import Obra
@@ -15,6 +17,30 @@ from app.utils.text import normalizar_texto_busca
 
 def now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def daily_date(at=None):
+    try:
+        zone = ZoneInfo(os.getenv('FACE_ATTENDANCE_TIMEZONE', 'Europe/Lisbon'))
+    except (ZoneInfoNotFoundError, ValueError):
+        raise HTTPException(503, 'Fuso horário das diárias inválido.')
+    return (at or now()).replace(tzinfo=timezone.utc).astimezone(zone).date()
+
+
+def require_daily(row):
+    if row.kind != 'diaria' or row.work_date is None:
+        raise HTTPException(409, 'Esta sessão antiga de entrada/saída não é uma diária. Inicie uma nova sessão.')
+
+
+def require_capture_date(row, received_at):
+    require_daily(row)
+    if row.work_date != daily_date(received_at):
+        raise HTTPException(409, 'A data mudou. Conclua ou cancele esta lista e inicie uma sessão para a nova diária.')
+
+
+def daily_exists(db, row, user_id):
+    return db.query(FaceAttendanceMark.id).filter_by(
+        user_id=user_id, obra_id=row.obra_id, work_date=row.work_date).first() is not None
 
 
 def utc(value):
@@ -31,7 +57,7 @@ def site_for(db, obra_id, actor, lock=False):
     if not site:
         raise HTTPException(409, 'A obra ainda não tem localização configurada por um administrador.')
     if not admin(actor) and actor.id not in site.leader_ids:
-        raise HTTPException(403, 'Não está autorizado a marcar ponto nesta obra.')
+        raise HTTPException(403, 'Não está autorizado a confirmar diárias nesta obra.')
     return site
 
 
@@ -64,6 +90,7 @@ def session_for(db, session_id, actor, lock=False):
     if row.leader_id != actor.id:
         raise HTTPException(403, 'Esta sessão pertence a outro chefe de equipa.')
     site_for(db, row.obra_id, actor)
+    require_daily(row)
     return row
 
 
@@ -77,7 +104,7 @@ def require_open(row):
 def snapshot(db, row):
     captures = db.query(FaceAttendanceCapture).filter_by(session_id=row.id).order_by(FaceAttendanceCapture.captured_at).all()
     obra = db.get(Obra, row.obra_id)
-    return dict(id=row.id, obra_id=row.obra_id, obra_name=obra.nome, kind=row.kind, status=row.status,
+    return dict(id=row.id, obra_id=row.obra_id, obra_name=obra.nome, work_date=row.work_date.isoformat(), status=row.status,
                 started_at=utc(row.started_at), expires_at=utc(row.expires_at),
                 completed_at=utc(row.completed_at) if row.completed_at else None,
                 captures=[dict(id=c.id, user_id=c.user_id, user_name=c.user_name,
@@ -104,7 +131,10 @@ def profile_stamp(profile):
 def add_capture(db, session_id, actor, user_id, embedding, fix, received_at):
     row = session_for(db, session_id, actor, lock=True)
     require_open(row)
+    require_capture_date(row, received_at)
     site = site_for(db, row.obra_id, actor, lock=True)
+    if daily_exists(db, row, user_id):
+        raise HTTPException(409, "A diária deste funcionário já está confirmada nesta obra e data.")
     distance = validate_location(site, fix, received_at)
     if db.query(FaceAttendanceCapture).filter_by(session_id=row.id, user_id=user_id).first():
         raise HTTPException(409, 'Este funcionário já está na lista. Consulte a sessão antes de repetir.')
@@ -126,7 +156,7 @@ def add_capture(db, session_id, actor, user_id, embedding, fix, received_at):
 
 def complete(db, session_id, actor, requested_ids):
     row = session_for(db, session_id, actor, lock=True)
-    captures = db.query(FaceAttendanceCapture).filter_by(session_id=row.id).all()
+    captures = db.query(FaceAttendanceCapture).filter_by(session_id=row.id).order_by(FaceAttendanceCapture.user_id).all()
     expected = {c.id for c in captures}
     requested = [str(x) for x in requested_ids]
     if len(set(requested)) != len(requested) or set(requested) != expected or not expected:
@@ -142,15 +172,21 @@ def complete(db, session_id, actor, requested_ids):
             raise HTTPException(409, f'Perfil de {c.user_name} alterado ou inativo. Retire a captura e valide novamente.')
         if c.accuracy_m > site.max_accuracy_m or distance_m(site.latitude, site.longitude, c.latitude, c.longitude) + c.accuracy_m > site.radius_m:
             raise HTTPException(409, 'A zona da obra foi alterada. Retire as capturas e valide novamente.')
+    for c in captures:
+        if daily_exists(db, row, c.user_id):
+            raise HTTPException(409, f'A diária de {c.user_name} já está confirmada nesta obra e data. Retire a captura da lista.')
     recorded_at = now()
     for c in captures:
         db.add(FaceAttendanceMark(capture_id=c.id, session_id=row.id, user_id=c.user_id,
-            obra_id=row.obra_id, leader_id=actor.id, kind=row.kind,
+            obra_id=row.obra_id, leader_id=actor.id, kind='diaria', work_date=row.work_date,
             marked_at=c.captured_at, recorded_at=recorded_at))
     row.status = 'completed'
     row.completed_at = recorded_at
     try:
         db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, 'Uma diária já foi confirmada nesta obra e data. Atualize a sessão antes de repetir.') from exc
     except Exception:
         db.rollback()
         raise
