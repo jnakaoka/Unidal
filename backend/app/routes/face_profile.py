@@ -3,13 +3,16 @@ import logging
 from time import perf_counter
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Query
 from sqlalchemy.orm import Session
+from sqlalchemy import and_, func
 from starlette.concurrency import run_in_threadpool
 
 from app.database import get_db
-from app.dependencies.auth import require_role
+from app.dependencies.auth import require_role, get_current_user
 from app.models.user import User
+from app.models.face_profile import FaceProfile
+from app.utils.text import normalizar_texto_busca
 from app.schemas.face_profile import (
     FaceProfileEnrollOut,
     FaceProfileRevokeOut,
@@ -168,3 +171,26 @@ def revoke_face_profile(
 ):
     require_face_feature_enabled()
     return face_profile_service.revoke(db, user_id)
+
+
+@router.get("/enrollment/users")
+def enrollment_people(
+    q: str = Query(default="", max_length=100),
+    enrolled_only: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    actor: User = Depends(get_current_user),
+):
+    """Pesquisa o cadastro existente; não cria pessoas e não procura rostos por imagem."""
+    require_face_feature_enabled()
+    if not actor.is_active or not actor.perfil or not actor.perfil.is_active or actor.perfil.nome.strip().lower() != "admin":
+        raise HTTPException(403, "Apenas administradores ativos podem consultar o cadastro facial por nome.")
+    enrolled = and_(FaceProfile.embedding.isnot(None), func.length(FaceProfile.embedding) > 0,
+                    FaceProfile.is_active.is_(True), FaceProfile.revoked_at.is_(None))
+    query = db.query(User.id, User.name, User.empresa, enrolled.label("is_enrolled")).outerjoin(
+        FaceProfile, FaceProfile.user_id == User.id).filter(User.is_active.is_(True))
+    if enrolled_only:
+        query = query.filter(enrolled)
+    needle = normalizar_texto_busca(q)
+    rows = query.order_by(User.name, User.id).all()
+    return [dict(id=r.id, name=r.name, empresa=r.empresa, is_enrolled=bool(r.is_enrolled))
+            for r in rows if needle in normalizar_texto_busca(r.name)][:30]

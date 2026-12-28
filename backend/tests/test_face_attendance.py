@@ -399,3 +399,48 @@ def test_catalogos_exigem_admin_flags_e_nomes_validos(flow,monkeypatch):
     assert f.client.post('/face-attendance/catalog/obras',json={'nome':'Obra','cliente_id':f.obra.cliente_id}).status_code==403
     f.state.actor=f.actor;monkeypatch.setenv('FACE_ATTENDANCE_ENABLED','false')
     assert f.client.get('/face-attendance/catalog/obras').status_code==503
+
+
+def test_nome_do_cadastro_existente_pode_receber_foto_e_depois_confirmar_diaria(flow):
+    from app.routes import face_profile as face_routes
+    f=flow;f.app.include_router(face_routes.router,prefix='/biometrics')
+    person=User(name='João Associar',email='joao-associar@example.com',empresa='UNIDAL TESTE',
+        hashed_password='unused',is_active=True,perfil=f.target.perfil)
+    f.db.add(person);f.db.commit()
+    count=f.db.query(User).count()
+    result=f.client.get('/biometrics/enrollment/users',params={'q':'joao associar'})
+    assert result.status_code==200,result.text
+    assert result.json()==[dict(id=person.id,name='João Associar',empresa='UNIDAL TESTE',is_enrolled=False)]
+    row=f.start().json()
+    assert f.client.get('/face-attendance/employees',params={'q':'joao associar','session_id':row['id']}).json()==[]
+    response=f.client.post(f'/biometrics/users/{person.id}/enroll',files={'images':('face.jpg',b'photo','image/jpeg')})
+    assert response.status_code==200,response.text
+    assert response.json()['user_id']==person.id
+    assert f.db.query(User).count()==count  # não cria outro cadastro de funcionário
+    assert f.db.query(FaceProfile).filter_by(user_id=person.id).one().is_enrolled
+    result=f.client.get('/biometrics/enrollment/users',params={'q':'joao associar','enrolled_only':'true'}).json()
+    assert result[0]['id']==person.id and result[0]['is_enrolled'] is True
+    assert f.client.get('/face-attendance/employees',params={'q':'joao associar','session_id':row['id']}).json()[0]['id']==person.id
+    captured=f.capture(row['id'],person.id)
+    assert captured.status_code==200,captured.text
+    assert f.complete(captured.json()).status_code==200
+    assert f.db.query(FaceAttendanceMark).one().user_id==person.id
+
+
+def test_pesquisa_facial_por_nome_sem_expor_email_ou_template(flow,monkeypatch):
+    from app.routes import face_profile as face_routes
+    f=flow;f.app.include_router(face_routes.router,prefix='/biometrics')
+    f.target2.is_active=False
+    f.profiles[0].is_active=False
+    f.db.commit()
+    rows=f.client.get('/biometrics/enrollment/users').json()
+    assert not any(row['id']==f.target2.id for row in rows)
+    assert any(row['id']==f.target.id and row['is_enrolled'] is False for row in rows)
+    assert all(set(row)=={'id','name','empresa','is_enrolled'} for row in rows)
+    assert f.client.get('/biometrics/enrollment/users',params={'q':'joao','enrolled_only':'true'}).json()==[]
+    f.state.actor=f.leader
+    assert f.client.get('/biometrics/enrollment/users').status_code==403
+    f.state.actor=f.actor;f.actor.is_active=False
+    assert f.client.get('/biometrics/enrollment/users').status_code==403
+    f.actor.is_active=True;monkeypatch.setenv('FACE_BIOMETRICS_ENABLED','false')
+    assert f.client.get('/biometrics/enrollment/users').status_code==503

@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
-import { AppText as Text, AppTextInput as TextInput } from "../components/AppTypography";
+import { AppText as Text } from "../components/AppTypography";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { biometricsApi, FaceVerificationResult } from "../services/api";
 import { faceCaptureError } from "../utils/faceCapture";
+
+import FaceEmployeeSelect from "../components/FaceEmployeeSelect";
+import { FacePerson } from "../services/facePeople";
 
 const LIVE_FACE_ENABLED = process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === "true";
 
@@ -12,14 +15,14 @@ export default function FaceVerificationScreen() {
   const cameraRef = useRef<CameraView | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
-  const [userId, setUserId] = useState("");
+  const [person, setPerson] = useState<FacePerson | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [result, setResult] = useState<FaceVerificationResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("Posicione o rosto inteiro de frente, com boa iluminação.");
-  const id = Number(userId);
-  const validId = Number.isSafeInteger(id) && id > 0;
+  const id = person?.id ?? 0;
+  const validId = id > 0;
 
   useEffect(() => () => { requestRef.current?.abort(); }, []);
 
@@ -98,15 +101,12 @@ export default function FaceVerificationScreen() {
         <View style={styles.form}>
           <Text style={styles.title}>Verificar rosto</Text>
           <Text style={styles.description}>A nova selfie será comparada apenas com o perfil do funcionário indicado. Este teste não regista presença e não verifica prova de vida.</Text>
-          <Text style={styles.label}>ID do funcionário cadastrado</Text>
-          <TextInput value={userId} onChangeText={(value) => { resetCapture(); setUserId(value); }}
-            editable={!busy} keyboardType="number-pad" placeholder="ID do utilizador" style={styles.input} />
-          {!!userId && !validId && <Text style={styles.feedback}>Indique um ID válido.</Text>}
+          <FaceEmployeeSelect selected={person} enrolledOnly disabled={busy} onSelect={value => { resetCapture(); setPerson(value); }} />
         </View>
         {result && (
           <View style={[styles.result, result.matched ? styles.match : styles.noMatch]} accessibilityLiveRegion="polite">
             <Text style={styles.resultTitle}>{result.matched ? "Rosto corresponde" : "Não foi possível confirmar"}</Text>
-            <Text>{result.user_name} · ID {result.user_id}</Text>
+            <Text>{result.user_name}</Text>
             <Text style={styles.description}>Resultado experimental da comparação. Não confirma presença.</Text>
             <Text style={styles.diagnostics}>Semelhança (aprox.): {result.similarity.toFixed(4)} · Limiar do teste: {result.threshold.toFixed(3)}</Text>
             <Text style={styles.diagnostics}>Referência: {result.request_id}</Text>

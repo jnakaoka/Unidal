@@ -45,7 +45,7 @@ A resposta HTTP 200 contém `matched` (verdadeiro ou falso), `user_id`, `user_na
 
 A semelhança é o cosseno normalizado entre os vetores, limitado a [-1, 1]. Não é uma percentagem de confiança. O limiar inicial experimental é **0,5**, configurável em `.env.face-mobile` por `FACE_VERIFICATION_THRESHOLD` (valor finito maior que 0 e até 1). O compose facial passa esta variável à API; recriar o serviço após alterá-la. O limiar não é o 0,55 de consistência do cadastro. A [documentação do OpenCV](https://docs.opencv.org/4.12.0/d0/dd4/tutorial_dnn_face.html) apresenta resultados com limiares distintos por conjunto de avaliação; nenhum deles substitui a calibração nas condições reais da Unidal. O valor inicial 0,5 é uma escolha de teste, sem taxa de acerto garantida.
 
-No APK experimental, o administrador encontra **Verificar rosto** na página inicial. Indica o ID já cadastrado, toca em **Capturar e verificar** e vê **Rosto corresponde** ou **Não foi possível confirmar**. A pré-visualização fica verde apenas numa correspondência devolvida pela API. **Nova selfie** repete o teste; mudar o ID limpa o resultado anterior. O ecrã mostra os valores de semelhança/limiar e a referência para diagnosticar os testes, não para validar assiduidade.
+No APK experimental, o administrador encontra **Verificar rosto** na página inicial. Pesquisa e seleciona o nome cadastrado, toca em **Capturar e verificar** e vê **Rosto corresponde** ou **Não foi possível confirmar**. A pré-visualização fica verde apenas numa correspondência devolvida pela API. **Nova selfie** repete o teste; mudar o ID limpa o resultado anterior. O ecrã mostra os valores de semelhança/limiar e a referência para diagnosticar os testes, não para validar assiduidade.
 
 ### Ensaio no Samsung
 
@@ -157,3 +157,19 @@ do laboratório. O APK facial usa estes cadastros nativos para listar/criar, sem
 plataforma de produção. O acesso web não lê tokens da app quando a API é local ou o
 modo facial está ativo. A correção não altera tabelas ou dados da produção e não exige
 outra migração. Os cadastros da base isolada continuam independentes dos da produção.
+
+### Seleção por nome no cadastro facial
+
+`GET /biometrics/enrollment/users?q=...&enrolled_only=false` pesquisa utilizadores ativos
+do cadastro existente, incluindo os que não têm `face_profiles`. Exige administrador
+ativo, perfil ativo e `FACE_BIOMETRICS_ENABLED=true`. Devolve apenas ID interno, nome,
+empresa e estado do cadastro, limitado a 30 resultados e com pesquisa sem acentos.
+`enrolled_only=true` limita a pesquisa aos perfis faciais ativos para a comparação 1:1.
+Não devolve emails, fotografias ou templates e não faz pesquisa por imagem.
+
+A app não apresenta nem pede IDs: o nome/empresa selecionado determina o funcionário
+a associar no endpoint de enrollment já existente. Uma troca de seleção limpa a foto
+pendente. O nome é o mesmo depois usado na pesquisa da diária. Reutiliza a relação
+`face_profiles.user_id` com `users`, sem criar cadastro paralelo, migração ou importar
+automaticamente dados de produção para o laboratório. Os testes cobrem a sequência
+funcionário sem perfil → cadastro da foto → pesquisa na diária → confirmação da diária.

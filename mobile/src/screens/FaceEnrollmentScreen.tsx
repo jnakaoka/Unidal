@@ -1,10 +1,13 @@
 import React, { useRef, useState } from "react";
 import { ActivityIndicator, Image, Alert, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
-import { AppText as Text, AppTextInput as TextInput } from "../components/AppTypography";
+import { AppText as Text } from "../components/AppTypography";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { faceCaptureError } from "../utils/faceCapture";
 import { biometricsApi } from "../services/api";
+
+import FaceEmployeeSelect from "../components/FaceEmployeeSelect";
+import { FacePerson } from "../services/facePeople";
 
 const LIVE_FACE_ENABLED = process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === "true";
 
@@ -14,8 +17,9 @@ export default function FaceEnrollmentScreen() {
   const cameraRef = useRef<CameraView | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraReady, setCameraReady] = useState(false);
+  const [front, setFront] = useState(true);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [userId, setUserId] = useState("");
+  const [person, setPerson] = useState<FacePerson | null>(null);
   const [busy, setBusy] = useState(false);
   const [profileStatus, setProfileStatus] = useState("");
   const [capturing, setCapturing] = useState(false);
@@ -28,7 +32,7 @@ export default function FaceEnrollmentScreen() {
   }
 
   async function capture() {
-    if (!cameraRef.current || !cameraReady || capturing || busy || photoUri !== null) return;
+    if (!cameraRef.current || !cameraReady || capturing || busy || photoUri !== null || (LIVE_FACE_ENABLED && !person)) return;
 
     try {
       setCapturing(true);
@@ -76,9 +80,9 @@ export default function FaceEnrollmentScreen() {
   }
 
   async function checkStatus() {
-    const id = Number(userId);
-    if (!Number.isInteger(id) || id <= 0) {
-      Alert.alert("Atenção", "Indique um ID válido.");
+    const id = person?.id;
+    if (!id) {
+      Alert.alert("Atenção", "Selecione o funcionário pelo nome.");
       return;
     }
     try {
@@ -93,18 +97,19 @@ export default function FaceEnrollmentScreen() {
   }
 
   function confirmRevoke() {
-    const id = Number(userId);
-    if (!Number.isInteger(id) || id <= 0) {
-      Alert.alert("Atenção", "Indique um ID válido.");
+    const id = person?.id;
+    if (!id) {
+      Alert.alert("Atenção", "Selecione o funcionário pelo nome.");
       return;
     }
-    Alert.alert("Revogar perfil facial", "O template biométrico será apagado. Deseja continuar?", [
+    Alert.alert("Revogar perfil facial", "O perfil facial de " + person?.name + " será removido. Deseja continuar?", [
       { text: "Cancelar", style: "cancel" },
       { text: "Revogar", style: "destructive", onPress: async () => {
         try {
           setBusy(true);
           await biometricsApi.revoke(id);
           setProfileStatus("Perfil facial revogado");
+          setPerson(current => current ? { ...current, is_enrolled: false } : null);
           Alert.alert("Concluído", "O perfil facial foi revogado.");
         } catch (error: any) {
           Alert.alert("Erro ao revogar", error?.response?.data?.detail || "Não foi possível revogar o perfil.");
@@ -120,17 +125,18 @@ export default function FaceEnrollmentScreen() {
       finishDemo();
       return;
     }
-    const id = Number(userId);
-    if (!Number.isInteger(id) || id <= 0 || !photoUri) {
-      Alert.alert("Atenção", "Indique um ID válido e capture uma fotografia.");
+    const id = person?.id;
+    if (!id || !photoUri) {
+      Alert.alert("Atenção", "Selecione o funcionário e capture uma fotografia.");
       return;
     }
     try {
       setBusy(true);
       await biometricsApi.enroll(id, photoUri);
+      setPerson(current => current ? { ...current, is_enrolled: true } : null);
       setProfileStatus("Perfil facial ativo");
-      Alert.alert("Cadastro concluído", "Template facial registado.", [
-        { text: "OK", onPress: () => { resetCapture(); setUserId(""); } },
+      Alert.alert("Cadastro concluído", "A fotografia foi associada a " + person?.name + ". Este funcionário já pode ser pesquisado nas diárias.", [
+        { text: "OK", onPress: () => { resetCapture(); setPerson(null); setProfileStatus(""); } },
       ]);
     } catch (error: any) {
       const detail = error?.response?.data?.detail;
@@ -153,7 +159,7 @@ export default function FaceEnrollmentScreen() {
       <SafeAreaView style={styles.center}>
         <Text style={styles.permissionTitle}>Acesso à câmera</Text>
         <Text style={styles.permissionText}>
-          A Unidal precisa da câmera frontal para realizar o cadastro facial.
+          A Unidal precisa da câmara para associar a fotografia ao funcionário selecionado.
         </Text>
         <TouchableOpacity style={styles.primaryButton} onPress={requestPermission}>
           <Text style={styles.primaryButtonText}>Permitir câmera</Text>
@@ -174,13 +180,12 @@ export default function FaceEnrollmentScreen() {
 
       {LIVE_FACE_ENABLED && (
         <View style={styles.form}>
-          <Text style={styles.label}>ID do funcionário autorizado</Text>
-          <TextInput style={styles.input} keyboardType="number-pad" value={userId} onChangeText={(value) => { setUserId(value); setProfileStatus(""); }} editable={!busy} placeholder="ID do utilizador" />
+          <FaceEmployeeSelect selected={person} disabled={busy || capturing} onSelect={value => { resetCapture(); setPerson(value); setProfileStatus(""); }} />
           <View style={styles.profileActions}>
-            <TouchableOpacity style={styles.profileButton} onPress={checkStatus} disabled={busy}>
+            <TouchableOpacity style={styles.profileButton} onPress={checkStatus} disabled={busy || capturing || !person}>
               <Text style={styles.profileButtonText}>Consultar estado</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.profileButton} onPress={confirmRevoke} disabled={busy}>
+            <TouchableOpacity style={styles.profileButton} onPress={confirmRevoke} disabled={busy || capturing || !person}>
               <Text style={styles.profileButtonText}>Revogar perfil</Text>
             </TouchableOpacity>
           </View>
@@ -193,10 +198,11 @@ export default function FaceEnrollmentScreen() {
         ) : (
           <>
             <CameraView
+              key={String(person?.id ?? "demo") + String(front)}
               ref={cameraRef}
               style={styles.camera}
-              facing="front"
-              mirror
+              facing={front ? "front" : "back"}
+              mirror={front}
               onCameraReady={() => setCameraReady(true)}
             />
             <View style={styles.faceGuide} pointerEvents="none" />
@@ -205,14 +211,15 @@ export default function FaceEnrollmentScreen() {
       </View>
 
       <View style={styles.controls}>
+        {!photoUri && <TouchableOpacity style={styles.profileButton} disabled={busy || capturing} onPress={() => { setCameraReady(false); setFront(value => !value); }}><Text style={styles.profileButtonText}>Trocar câmara</Text></TouchableOpacity>}
         <Text style={styles.instruction}>{photoUri ? (LIVE_FACE_ENABLED ? "Fotografia validada. Confirme ou refaça." : "Fotografia capturada. Confirme ou refaça.") : "Olhe diretamente para a câmera"}</Text>
         <Text style={styles.feedback}>{feedback}</Text>
 
         {!photoUri ? (
           <TouchableOpacity
-            style={[styles.captureButton, (!cameraReady || capturing || busy) && styles.disabled]}
+            style={[styles.captureButton, (!cameraReady || capturing || busy || (LIVE_FACE_ENABLED && !person)) && styles.disabled]}
             onPress={capture}
-            disabled={!cameraReady || capturing || busy}
+            disabled={!cameraReady || capturing || busy || (LIVE_FACE_ENABLED && !person)}
           >
             {capturing ? (
               <ActivityIndicator color="#fff" />
@@ -234,7 +241,7 @@ export default function FaceEnrollmentScreen() {
               onPress={finishEnrollment}
               disabled={busy}
             >
-              <Text style={styles.primaryButtonText}>{busy ? "A processar..." : LIVE_FACE_ENABLED ? "Enviar cadastro" : "Concluir demonstração"}</Text>
+              <Text style={styles.primaryButtonText}>{busy ? "A processar..." : LIVE_FACE_ENABLED ? "Associar fotografia ao funcionário" : "Concluir demonstração"}</Text>
             </TouchableOpacity>
           </View>
         )}
