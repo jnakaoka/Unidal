@@ -58,3 +58,25 @@ test('perda de resposta recupera apontamento ja gravado sem repetir POST', async
   assert.match(JSON.stringify(app.toJSON()), /80/);
   await act(async () => { app.unmount(); });
 });
+
+test('intervencao permite selecionar maquinista por nome e envia opcoes normais', async () => {
+  const calls=[];
+  const {Screen,alerts}=load({prepareApontamento:async()=>data, createApontamento:async(id,body)=>{calls.push(body);return {apontamento_id:90};}});
+  let app;
+  await act(async()=>{app=Renderer.create(React.createElement(Screen,{route:{params:{sessionId:'session'}}}));});
+  const tap=async label=>{await act(async()=>{
+    const b=app.root.findAllByType('Button').find(n=>n.findAllByType('Text').some(t=>[].concat(t.props.children).join('')===label));
+    assert.ok(b,label);b.props.onPress();
+  });};
+  await tap('☐ Intervenção de máquinas');
+  await tap('☐ Laser com manobrador');
+  await tap('☐ João · Laser com manobrador');
+  await act(async()=>{app.root.findAllByType('TextInput').find(n=>n.props.placeholder==='m² · Laser com manobrador').props.onChangeText('600');});
+  await act(async()=>{button(app,'Rever e criar apontamento').props.onPress();});
+  await act(async()=>{alerts.at(-1)[2].find(b=>b.text==='Confirmar apontamento').onPress();});
+  assert.equal(calls[0].intervencao_maquinas,true);
+  assert.equal(calls[0].intervencao_maquinas_opcoes.laserComManobrador.m2,'600');
+  assert.equal(calls[0].intervencao_maquinas_opcoes.manobradores[0].user_id,7);
+  assert.equal(calls[0].intervencao_maquinas_opcoes.manobradores[0].m2,'600');
+  await act(async()=>app.unmount());
+});

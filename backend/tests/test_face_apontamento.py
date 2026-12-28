@@ -212,3 +212,56 @@ def test_double_journey_da_regra_atual_continua_exigida(integration):
     assert response.status_code==409 and 'Double Journey' in response.text
     data=payload(row,double_journey_lider=True);data['equipa'][0]['double_journey']=True
     assert convert(f,row,data).status_code==200
+
+
+def test_maquinas_varios_manobradores_validados_e_leitura_persistida(integration):
+    f=integration; row=confirmed(f,[f.target,f.target2])
+    options={'laserComManobrador':{'checked':True,'m2':'400','empresa':'UNIDAL'},
+             'soPo':{'checked':True,'m2':'200'},
+             'manobradores':[{'user_id':u.id,'opcao':'laserComManobrador','m2':'400'} for u in [f.target,f.target2]]}
+    data=payload(row,intervencao_maquinas=True,intervencao_maquinas_opcoes=options)
+    response=convert(f,row,data)
+    assert response.status_code==200,response.text
+    reg=f.db.get(RegistroHora,response.json()['apontamento_id'])
+    assert reg.intervencao_maquinas and reg.intervencao_maquinas_opcoes['soPo']['m2']=='200'
+    assert {m['user_id'] for m in reg.intervencao_maquinas_opcoes['manobradores']}=={f.target.id,f.target2.id}
+    draft=f.client.get(f'/face-attendance/sessions/{row["id"]}/apontamento').json()
+    assert draft['values']['intervencao_maquinas_opcoes']==reg.intervencao_maquinas_opcoes
+    assert convert(f,row,data).json()['already_created'] is True
+
+
+@pytest.mark.parametrize('case',['outsider','missing','disabled'])
+def test_maquina_recusa_manobrador_sem_validacao_ou_opcao_incoerente(integration,case):
+    f=integration;row=confirmed(f)
+    opt={'laserComManobrador':{'checked':True},'manobradores':[]}
+    if case!='missing':
+        opt['manobradores']=[{'user_id':f.outsider.id if case=='outsider' else f.target.id,'opcao':'laserComManobrador'}]
+    result=convert(f,row,payload(row,intervencao_maquinas=case!='disabled',intervencao_maquinas_opcoes=opt))
+    assert result.status_code in {409,422},result.text
+    assert f.db.query(RegistroHora).count()==0
+
+
+def test_maquinista_autorizado_faz_proprio_apontamento(integration):
+    from app.models.face_profile import FaceProfile
+    from app.services.face_profile import _serialize_embedding
+    f=integration; f.state.actor=f.leader
+    f.db.add(FaceProfile(user_id=f.leader.id,embedding=_serialize_embedding([1.,0.]),model_version='test',is_active=True));f.db.commit()
+    row=confirmed(f,[f.leader])
+    data=payload(row,intervencao_maquinas=True,intervencao_maquinas_opcoes={'manobradorApenas':{'checked':True,'manobrador_user_id':f.leader.id}})
+    response=convert(f,row,data)
+    assert response.status_code==200,response.text
+    reg=f.db.get(RegistroHora,response.json()['apontamento_id'])
+    assert reg.usuario_id==f.leader.id
+    assert reg.intervencao_maquinas_opcoes['manobradorApenas']['manobrador_user_id']==f.leader.id
+    assert [m.user_id for m in reg.equipa]==[f.leader.id]
+
+
+def test_maquina_e_equipa_contam_uma_so_diaria(integration):
+    from app.routes import relatorio
+    f=integration;f.app.include_router(relatorio.router,prefix='/relatorio')
+    row=confirmed(f)
+    data=payload(row,intervencao_maquinas=True,intervencao_maquinas_opcoes={'manobradorApenas':{'checked':True,'manobrador_user_id':f.target.id}})
+    assert convert(f,row,data).status_code==200
+    report=f.client.get('/relatorio/dias-trabalhados',params={'funcionario_id':f.target.id,'data_inicio':row['work_date'],'data_fim':row['work_date']})
+    assert report.status_code==200,report.text
+    assert report.json()['total_dias']==1

@@ -1,3 +1,4 @@
+from app.schemas.registro_hora import IntervencaoMaquinasOpcoes
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, AwareDatetime
 
@@ -51,3 +52,5 @@ class ApontamentoCreate(BaseModel):
     optipav: bool = False
     double_journey_lider: bool = False
     observacao: str = Field(default='', max_length=5000)
+    intervencao_maquinas: bool = False
+    intervencao_maquinas_opcoes: IntervencaoMaquinasOpcoes | None = None

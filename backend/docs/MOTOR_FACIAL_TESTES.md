@@ -191,7 +191,10 @@ no formulário web atual); o serviço não cria projetos automaticamente.
 
 O registo usa `registros_hora` e a equipa existente, alimentando os relatórios normais
 desta base. O chefe é autor, mas só conta como trabalhador se estiver na equipa validada.
-Máquinas e transportes continuam no fluxo normal; não constam desta revisão nativa.
+A revisão inclui intervenção de máquinas, opções de laser/pó/WS940C/YZ30,
+manobrador apenas e quantidade. Os maquinistas são selecionados pelo nome na equipa
+com diária validada; podem incluir o próprio responsável autorizado. A API recusa
+manobradores externos à sessão. Transportes continuam no fluxo normal.
 As regras existentes de dupla jornada entre obras são preservadas.
 
 Cada sessão gera no máximo um apontamento. Registo, equipa e vínculo são gravados numa
@@ -203,3 +206,18 @@ o registo. O vínculo preserva a origem facial para auditoria.
 
 Testes automatizados usam SQLite. Concorrência em MySQL, prova de vida e validação com
 mais participantes/dispositivos permanecem pendentes antes de qualquer produção.
+
+
+### Intervenção de máquinas na revisão
+
+Ativar **Intervenção de máquinas**, selecionar as opções e preencher empresa e m²
+(ou quantidade de manobradores). Nas opções com maquinista, selecionar os nomes
+validados; uma opção pode ter vários manobradores. As opções usam o formato normal
+`intervencao_maquinas_opcoes`; não criam um cadastro separado nem exigem migração.
+O responsável autorizado pode validar-se na própria sessão para lançar a sua diária.
+Ter perfil facial não concede permissão para operar na obra: mantém-se a autorização
+existente de administrador ou operador associado à obra.
+
+Atualizar API e APK. Apontamentos já confirmados continuam apenas em consulta nesta
+revisão; produção/opções podem ser corrigidas no fluxo normal respeitando a equipa
+validada. Confirmar no ensaio que a mesma pessoa na equipa e nas opções conta uma diária.

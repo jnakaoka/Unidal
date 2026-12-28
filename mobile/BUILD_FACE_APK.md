@@ -144,6 +144,14 @@ etapas e observações → confirmar. O resultado apresenta o ID normal e aparec
 relatórios da base isolada. Não há entrada/saída nem horas a preencher. Repetir uma
 confirmação recupera o mesmo resultado. Não lançar manualmente a mesma equipa/obra/data.
 Produção pode ser corrigida no fluxo normal; identidade da equipa, data e obra de um
-registo vinculado ficam protegidas. Máquinas/transportes continuam no fluxo normal.
+registo vinculado ficam protegidas. Intervenção de máquinas está disponível na revisão; transportes continuam no fluxo normal.
 A integração exige a flag do compose e a base `unidal_face_mobile`; produção permanece
 pendente de testes de campo, concorrência MySQL e prova de vida.
+
+
+### Opções de máquina
+
+Atualizar API e gerar novo APK (sem migração). Na revisão, ativar **Intervenção de
+máquinas**, selecionar opção, empresa/m² ou quantidade e os maquinistas pelo nome.
+Só aparecem funcionários com diária confirmada na sessão; inclui o próprio responsável
+se estiver validado e autorizado para a obra. As opções são gravadas no apontamento normal.

@@ -14,7 +14,7 @@ from app.schemas.registro_hora import RegistroHoraCreate
 from app.services import face_attendance as attendance
 from app.services import face_attendance_duplicates as duplicates
 
-FIELDS = ('metros_quadrados', 'preparacao', 'bruto', 'colagem', 'acabamento', 'serragem', 'coli', 'optipav', 'double_journey_lider', 'observacao')
+FIELDS = ('metros_quadrados', 'preparacao', 'bruto', 'colagem', 'acabamento', 'serragem', 'coli', 'optipav', 'double_journey_lider', 'observacao', 'intervencao_maquinas', 'intervencao_maquinas_opcoes')
 
 
 def require_integration():
@@ -39,6 +39,9 @@ def marks_for(db, session):
 
 def request_hash(payload):
     data = payload.model_dump(mode='json')
+    if not data['intervencao_maquinas'] and not data['intervencao_maquinas_opcoes']:
+        data.pop('intervencao_maquinas')
+        data.pop('intervencao_maquinas_opcoes')
     data['equipa'] = sorted(data['equipa'], key=lambda m: m['user_id'])
     return sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
@@ -69,7 +72,7 @@ def preview(db, session_id, actor):
     return dict(session_id=row.id, work_date=row.work_date.isoformat(), obra_id=obra.id, obra_name=obra.nome,
         cliente_id=client.id, cliente_name=client.nome, leader_name=leader.name, projeto_name=configured_project.nome,
         apontamento_id=reg.id if reg else None, equipa=equipa,
-        values={key: getattr(reg, key) if reg else ('' if key in {'metros_quadrados', 'observacao'} else False) for key in FIELDS},
+        values={key: getattr(reg, key) if reg else (None if key == 'intervencao_maquinas_opcoes' else '' if key in {'metros_quadrados', 'observacao'} else False) for key in FIELDS},
         conflicts=[dict(user_id=user_id, name=db.get(User, user_id).name, registro_ids=sorted(ids)) for user_id, ids in conflicts.items()])
 
 
@@ -101,6 +104,20 @@ def create(db, session_id, actor, payload):
     client = db.get(Cliente, obra.cliente_id)
     if not client or not client.is_active:
         raise HTTPException(409, 'O cliente da obra está inativo ou indisponível.')
+    options = payload.intervencao_maquinas_opcoes
+    from app.services.registro_hora import _manobradores_opcoes
+    raw_options = options.model_dump() if options else {}
+    if not payload.intervencao_maquinas and any(
+        (isinstance(value, dict) and value.get('checked')) or (key == 'manobradores' and bool(value))
+        for key, value in raw_options.items()
+    ):
+        raise HTTPException(422, 'Ative intervenção de máquinas antes de selecionar opções.')
+    operators = _manobradores_opcoes(raw_options)
+    if any(item.get('user_id') not in expected for item in operators):
+        raise HTTPException(409, 'O maquinista deve ter uma diária facial confirmada nesta sessão.')
+    for key in ('laserComManobrador', 'poComManobrador', 'laserWS940CComManobrador', 'lazerYZ30ComManobrador'):
+        if raw_options.get(key, {}).get('checked') and not any(item.get('opcao') == key for item in operators):
+            raise HTTPException(422, 'Selecione pelo nome o maquinista da opção de máquina.')
     data = RegistroHoraCreate(projeto_id=project(db).id, usuario_id=row.leader_id, data=row.work_date,
         horas=0, cliente_id=obra.cliente_id, obra_id=row.obra_id, **payload.model_dump())
     from app.services.registro_hora import criar_registro_hora
