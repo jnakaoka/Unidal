@@ -1,0 +1,34 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field, AwareDatetime
+
+
+class LocationFix(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra='forbid')
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    accuracy_m: float = Field(gt=0, le=10000)
+    timestamp: AwareDatetime
+    mocked: bool = False
+
+
+class SiteConfig(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra='forbid')
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    radius_m: float = Field(ge=10, le=1000)
+    max_accuracy_m: float = Field(ge=1, le=100)
+    leader_ids: list[int] = Field(default_factory=list, max_length=100)
+
+
+class SessionCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    id: UUID
+    obra_id: int = Field(gt=0)
+    kind: Literal['entrada', 'saida']
+
+
+class SessionComplete(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    capture_ids: list[UUID] = Field(min_length=1, max_length=500)

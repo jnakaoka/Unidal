@@ -11,6 +11,9 @@ import FaceEnrollmentScreen from "../screens/FaceEnrollmentScreen";
 import FaceVerificationScreen from "../screens/FaceVerificationScreen";
 import WebModuleScreen from "../screens/WebModuleScreen";
 
+import FaceAttendanceScreen from "../screens/FaceAttendanceScreen";
+import FaceAttendanceSiteScreen from "../screens/FaceAttendanceSiteScreen";
+
 const Stack = createNativeStackNavigator();
 
 function AppStack() {
@@ -48,6 +51,8 @@ function AppStack() {
         component={FaceEnrollmentScreen}
         options={{ title: "Cadastro Facial" }}
       />
+      <Stack.Screen name="FaceAttendance" component={FaceAttendanceScreen} options={{ title: "Ponto da equipa" }} />
+      <Stack.Screen name="FaceAttendanceSite" component={FaceAttendanceSiteScreen} options={{ title: "Localização das obras" }} />
       <Stack.Screen
         name="FaceVerification"
         component={FaceVerificationScreen}

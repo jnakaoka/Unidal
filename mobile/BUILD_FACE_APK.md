@@ -57,3 +57,28 @@ Verificação do aplicativo, dentro de `mobile`: `node --test tests/auth-api.tes
 Atualizar a API facial e instalar o novo APK; não há migração de base de dados nem novo cadastro obrigatório. Entrar como administrador, abrir **Verificar rosto**, indicar o ID cadastrado (por exemplo, o ID 2 no ambiente de testes) e tocar em **Capturar e verificar**. Repetir com a mesma pessoa e depois com outra pessoa, sempre mantendo o cadastro original do mesmo ID. Não recadastrar entre essas tentativas. O resultado não regista presença.
 
 O limiar inicial é 0,5 e pode ser definido na API isolada com `FACE_VERIFICATION_THRESHOLD` em `.env.face-mobile`. Um resultado positivo experimental não é prova de vida nem garantia de identidade. Aguardar a avaliação com pessoas autorizadas antes de associar este fluxo a horas, obra ou equipa.
+
+## Ponto da equipa: capturas e conclusão em lote
+
+Esta fase está implementada no módulo **Ponto da equipa**; ver a secção de sessões em
+`backend/docs/MOTOR_FACIAL_TESTES.md` para preparar as quatro tabelas novas no compose
+facial. Não é necessário recadastrar perfis ativos. Requer novo APK com `expo-location`
+(`~19.0.8` no SDK 54) e plugin de localização em `app.json`. Depois de reaplicar as
+configurações locais, resolver conflitos e executar dentro de mobile:
+
+```bash
+npx expo install expo-location
+npx tsc --noEmit
+npx expo-doctor
+npx eas-cli build --platform android --profile faceTest
+```
+
+Como administrador, configurar localização/raio/precisão e chefes autorizados por obra.
+O chefe escolhe obra e entrada/saída, pesquisa por nome, seleciona o funcionário e usa a
+câmara. As validações ficam pendentes; só **Concluir capturas e registar pontos**, após
+revisão dos nomes e horas, cria os pontos. A obra mantém-se para a sessão seguinte.
+A hora de cada captura é preservada. A lista é guardada no servidor e pode ser retomada;
+em falhas de rede, atualizar a sessão antes de repetir. Repetir a conclusão é seguro.
+
+Os eventos de ponto são separados dos apontamentos diários e ainda não calculam horas
+trabalhadas. Prova de vida e ensaios reais de GPS/permissões continuam pendentes.

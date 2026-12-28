@@ -60,3 +60,79 @@ Manter o cadastro de referência fixo durante as tentativas; não recadastrar a 
 | Perfil revogado/inativo ou ID inexistente | Erro de perfil, sem correspondência |
 
 Registar apenas caso, resultado, referência e semelhança/limiar numa avaliação consentida. Avaliar falsas aceitações e falsas rejeições antes de decidir um limiar operacional. Os testes automatizados usam vetores sintéticos e SQLite em memória; não medem precisão biométrica com pessoas reais. Este fluxo ainda não fornece prova de vida, identificação 1:N, autenticação autónoma nem registo de ponto.
+
+## Sessões de ponto da equipa (experimental, por nome)
+
+O chefe escolhe obra e entrada/saída, pesquisa o funcionário pelo nome (ignora acentos),
+seleciona o nome e captura o rosto. A comparação continua **1:1**, apenas com esse perfil;
+não existe pesquisa de identidade por imagem. A câmara traseira é a predefinida.
+
+As novas rotas `/face-attendance` exigem as duas flags `FACE_BIOMETRICS_ENABLED=true` e
+`FACE_ATTENDANCE_ENABLED=true`, autenticação e conta/perfil ativos. Administradores
+configuram o centro GPS, raio (10–1000 m), precisão máxima (1–100 m, inferior ao raio)
+e operadores autorizados em cada obra. Um operador não atribuído não pode iniciar,
+consultar ou concluir capturas dessa obra. Cada sessão pertence apenas ao seu criador.
+As rotas anteriores de cadastro/revogação continuam exclusivas de administrador.
+
+Cada captura exige leitura GPS recente (até 60 s, tolerância futura 15 s), sem indicador
+de localização simulada, com precisão aceite e distância ao centro **mais a precisão**
+dentro do raio. O servidor recebe a posição em conjunto com a fotografia e decide.
+Não é usado EXIF, uma localização fixa da abertura da sessão nem a hora escolhida pelo
+cliente. A hora UTC do ponto é a receção da captura no servidor, antes da inferência;
+a hora de conclusão é guardada separadamente. A lista aberta expira ao fim de 4 horas.
+
+`face_attendance_captures` guarda rascunhos validados, coordenadas, precisão, semelhança,
+limiar e referência do perfil, **sem imagens nem novos templates faciais**. Só
+`POST /sessions/{id}/complete`, com a lista exata que o chefe reviu, cria os pontos em
+`face_attendance_marks`, numa única transação. Não há gravação parcial. O servidor
+revalida perfis ativos e a zona vigente antes de concluir. Remover uma captura não cria
+ponto. Repetir a conclusão devolve o resultado anterior sem duplicar pontos. Um timeout
+na captura exige atualizar a sessão; ela pode ter sido guardada apesar da perda da resposta.
+As listas podem ser retomadas depois de sair do ecrã, reiniciar a app ou perder a rede.
+
+As marcações de entrada/saída são eventos próprios; **não inventam horas trabalhadas nem
+alteram os apontamentos diários existentes**. Não há cálculo automático de duração,
+associação entrada/saída, processamento offline ou integração com salários/relatórios
+antigos nesta fase. Os pontos e os rascunhos preservam os responsáveis e os vínculos à
+obra para auditoria. Definir retenção antes de dados operacionais.
+
+### Atualização no portátil (apenas compose facial)
+
+O volume local `/app/alembic` pode sobrepor o diretório de migrations do backend.
+Para a baseline isolada já usada no portátil, o comando abaixo cria **somente as quatro
+novas tabelas** e recusa qualquer base diferente de `unidal_face_mobile`. Não faz stamp,
+não apaga perfis existentes e não tenta reaplicar a cadeia histórica de migrations.
+
+```bash
+docker compose --env-file .env.face-mobile -f docker-compose.face-mobile.yml up -d --build api-mobile
+docker compose --env-file .env.face-mobile -f docker-compose.face-mobile.yml exec api-mobile python scripts/setup_face_attendance.py
+```
+
+A migration Alembic `a26c12280100` também descreve as mesmas quatro tabelas para bases
+com histórico completo, descendente de `f83a2d6c9100`. Não usar os dois procedimentos
+sobre a mesma base nem executar um upgrade em produção como parte deste ensaio.
+
+O novo APK precisa de `expo-location` compatível com SDK 54 (`~19.0.8`) e do plugin
+`expo-location` em `app.json`; solicita apenas localização durante utilização, sem
+serviço ou rastreamento em segundo plano. Preservar os IPs, package Android,
+projectId EAS e permissões locais ao reaplicar o stash. Rever conflitos em package.json,
+package-lock.json e app.json. Após resolver o merge: `npx expo install expo-location`,
+`npx tsc --noEmit`, `npx expo-doctor` e novo build `faceTest`.
+
+Na app, entrar como admin → **Ponto da equipa → Configurar obras e responsáveis**.
+Guardar a zona com coordenadas confirmadas ou GPS no centro da obra. Depois iniciar
+uma sessão, validar duas pessoas, verificar que nada foi marcado, retirar/repetir uma
+captura e concluir. Testar fora da zona, precisão insuficiente, rosto errado, conta sem
+permissão, perda de resposta e conclusão repetida. Conferir os eventos na tabela
+`face_attendance_marks`, ligados à auditoria em `face_attendance_captures`.
+
+O GPS atesta a posição reportada pelo telemóvel, não prova a presença física do
+funcionário. O indicador de localização simulada não é proteção contra adulteração.
+A prova de vida continua pendente; este fluxo mantém-se experimental e não é uma
+validação de segurança para entrada em produção.
+
+Testes isolados (sem MySQL externo):
+
+```bash
+PYTHONPATH=backend python -m pytest --noconftest backend/tests/test_face_attendance.py backend/tests/test_face_engine.py backend/tests/test_face_enrollment_api.py backend/tests/test_face_verification.py -q
+```

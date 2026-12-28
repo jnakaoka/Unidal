@@ -115,3 +115,7 @@ from app.routes.documento import router as documento_router
 from app.routes.notificacao import router as notificacao_router
 app.include_router(documento_router)
 app.include_router(notificacao_router)
+
+
+from app.routes.face_attendance import router as face_attendance_router
+app.include_router(face_attendance_router, prefix="/face-attendance", tags=["Ponto Facial Experimental"])

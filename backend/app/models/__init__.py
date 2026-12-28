@@ -20,3 +20,5 @@ from .material import Material, MaterialTamanho, PedidoMaterial, PedidoMaterialI
 
 from .documento import CategoriaDocumento, Documento, DocumentoVersao
 from .notificacao import EdicaoApontamento, Notificacao
+
+from .face_attendance import FaceAttendanceSite, FaceAttendanceSession, FaceAttendanceCapture, FaceAttendanceMark
