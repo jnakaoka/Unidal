@@ -156,3 +156,39 @@ def cancel(session_id: UUID, db: Session = Depends(get_db), actor: User = Depend
     row.status = 'cancelled'
     db.commit()
     return service.snapshot(db, row)
+
+
+# Os cadastros nativos de teste reutilizam as tabelas/serviços existentes.
+# Estas rotas são protegidas pelas mesmas flags e por administrador ativo.
+from app.schemas.cliente import ClienteCreate, ClienteOut
+from app.schemas.obra import ObraCreate, ObraOut
+from app.services import cliente as cliente_service, obra as obra_service
+
+
+def require_catalog_admin(actor: User = Depends(require_attendance_actor)):
+    if not service.admin(actor):
+        raise HTTPException(403, 'Apenas administradores gerem clientes e obras.')
+    return actor
+
+
+@router.get('/catalog/clientes', response_model=list[ClienteOut])
+def catalog_clients(db: Session = Depends(get_db), actor: User = Depends(require_catalog_admin)):
+    return cliente_service.get_clientes(db)
+
+
+@router.post('/catalog/clientes', response_model=ClienteOut)
+def catalog_create_client(payload: ClienteCreate, db: Session = Depends(get_db), actor: User = Depends(require_catalog_admin)):
+    name = ' '.join(payload.nome.split())
+    if not name or len(name) > 255:
+        raise HTTPException(422, 'Indique um nome de cliente entre 1 e 255 caracteres.')
+    return cliente_service.create_cliente(db, ClienteCreate(nome=name, is_active=payload.is_active))
+
+
+@router.get('/catalog/obras', response_model=list[ObraOut])
+def catalog_works(db: Session = Depends(get_db), actor: User = Depends(require_catalog_admin)):
+    return obra_service.get_all(db)
+
+
+@router.post('/catalog/obras', response_model=ObraOut)
+def catalog_create_work(payload: ObraCreate, db: Session = Depends(get_db), actor: User = Depends(require_catalog_admin)):
+    return obra_service.create(db, payload)

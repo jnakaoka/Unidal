@@ -372,3 +372,30 @@ def test_fuso_invalido_recusa_criacao_de_diaria(flow,monkeypatch):
     monkeypatch.setenv('FACE_ATTENDANCE_TIMEZONE','Invalid/Timezone')
     assert flow.start().status_code==503
     assert flow.db.query(FaceAttendanceSession).count()==0
+
+
+def test_catalogos_nativos_partilham_cadastros_com_diarias(flow):
+    f=flow
+    client=f.client.post('/face-attendance/catalog/clientes',json={'nome':' Cliente nativo '})
+    assert client.status_code==200,client.text
+    cid=client.json()['id']
+    assert f.db.get(Cliente,cid).nome=='Cliente nativo'
+    work=f.client.post('/face-attendance/catalog/obras',json={'nome':'Obra nativa','cliente_id':cid,'descricao':'Teste'})
+    assert work.status_code==200,work.text
+    wid=work.json()['id']
+    assert f.db.get(Obra,wid).cliente_id==cid
+    config=f.client.get('/face-attendance/configuration').json()
+    assert {'id':wid,'name':'Obra nativa'} in config['obras']
+    assert any(o['id']==wid and o['cliente']['id']==cid for o in f.client.get('/face-attendance/catalog/obras').json())
+    assert any(c['id']==cid for c in f.client.get('/face-attendance/catalog/clientes').json())
+
+
+def test_catalogos_exigem_admin_flags_e_nomes_validos(flow,monkeypatch):
+    f=flow
+    assert f.client.post('/face-attendance/catalog/clientes',json={'nome':'   '}).status_code==422
+    assert f.client.post('/face-attendance/catalog/obras',json={'nome':'Obra','cliente_id':99999}).status_code==400
+    f.state.actor=f.leader
+    assert f.client.get('/face-attendance/catalog/clientes').status_code==403
+    assert f.client.post('/face-attendance/catalog/obras',json={'nome':'Obra','cliente_id':f.obra.cliente_id}).status_code==403
+    f.state.actor=f.actor;monkeypatch.setenv('FACE_ATTENDANCE_ENABLED','false')
+    assert f.client.get('/face-attendance/catalog/obras').status_code==503

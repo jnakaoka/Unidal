@@ -11,6 +11,8 @@ import {
 } from "react-native";
 import { useAuth } from "../contexts/AuthContext";
 
+import { isFaceTestApp, moduleTarget } from "../utils/moduleEnvironment";
+
 type ModuleItem = {
   title: string;
   subtitle: string;
@@ -96,7 +98,7 @@ export default function HomeScreen({ navigation }: any) {
   const { user, signOut } = useAuth();
 
   const perfil = user?.perfil?.nome?.trim().toLocaleLowerCase("pt") || "";
-  const visibleModules = MODULES.filter((item) => item.perfis.includes(perfil));
+  const visibleModules = MODULES.filter((item) => item.perfis.includes(perfil) && moduleTarget(item.path) !== null);
   const isAdmin = perfil === "admin";
 
   return (
@@ -107,7 +109,7 @@ export default function HomeScreen({ navigation }: any) {
         <Image source={require("../../assets/icon.png")} style={styles.logo} />
         <View style={styles.brand}>
           <Text style={styles.brandTitle}>Unidal</Text>
-          <Text style={styles.brandSubtitle}>Plataforma operacional</Text>
+          <Text style={styles.brandSubtitle}>{isFaceTestApp() ? "Ambiente de testes" : "Plataforma operacional"}</Text>
         </View>
         <TouchableOpacity style={styles.logoutButton} onPress={signOut}>
           <Text style={styles.logoutText}>Sair</Text>
@@ -136,12 +138,10 @@ export default function HomeScreen({ navigation }: any) {
             key={item.path}
             activeOpacity={0.75}
             style={styles.moduleCard}
-            onPress={() =>
-              navigation.navigate("WebModule", {
-                title: item.title,
-                path: item.path,
-              })
-            }
+            onPress={() => {
+              const target = moduleTarget(item.path);
+              if (target) navigation.navigate(target.screen, { title: item.title, ...target.params });
+            }}
           >
             <View style={styles.iconBox}>
               <Text style={styles.iconText}>{item.icon}</Text>

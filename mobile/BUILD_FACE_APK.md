@@ -85,3 +85,16 @@ parcialmente a equipa. Atualizar a lista antes de repetir após falha de rede.
 As capturas pendentes e últimas sessões concluídas são recuperáveis. Perfis faciais e
 configurações das obras continuam válidos. Prova de vida e ensaios reais de GPS/permissões
 continuam pendentes. Não usar o APK antigo de entrada/saída com o módulo corrigido.
+
+## Clientes e obras na API de testes
+
+No APK facial, os menus **Clientes** e **Obras** abrem ecrãs nativos para listar e criar
+cadastros na mesma base usada pelas diárias. Não abrem `apontamento.unidal.pt` nem
+partilham a sessão local com a plataforma de produção. Exigem administrador ativo e
+as flags da API facial/diárias. Os restantes módulos web de produção não são oferecidos
+no menu de testes. O modo normal de produção mantém os menus web existentes.
+
+Criar um cliente, criar uma obra associada a esse cliente e depois configurar a zona em
+**Diárias da equipa → Configurar obras e responsáveis**. Dentro do ecrã Obras, o botão
+**Atualizar lista de clientes** recupera um cliente acabado de criar. Não são precisas
+novas tabelas, migração ou recadastro facial para esta correção; atualizar a API e o APK.

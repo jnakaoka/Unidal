@@ -148,3 +148,12 @@ pendente; o fluxo mantém-se experimental.
 ```bash
 PYTHONPATH=backend python -m pytest --noconftest backend/tests/test_face_attendance.py backend/tests/test_face_engine.py backend/tests/test_face_enrollment_api.py backend/tests/test_face_verification.py -q
 ```
+
+### Cadastros locais no APK facial
+
+`GET/POST /face-attendance/catalog/clientes` e `/catalog/obras` reutilizam os serviços e
+as tabelas `clientes` e `obras`; as novas rotas exigem administrador ativo e as duas flags
+do laboratório. O APK facial usa estes cadastros nativos para listar/criar, sem abrir a
+plataforma de produção. O acesso web não lê tokens da app quando a API é local ou o
+modo facial está ativo. A correção não altera tabelas ou dados da produção e não exige
+outra migração. Os cadastros da base isolada continuam independentes dos da produção.

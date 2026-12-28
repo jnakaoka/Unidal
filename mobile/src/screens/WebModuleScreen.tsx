@@ -4,6 +4,8 @@ import * as SecureStore from "expo-secure-store";
 import { WebView } from "react-native-webview";
 import { useAuth } from "../contexts/AuthContext";
 
+import { canUseProductionWeb } from "../utils/moduleEnvironment";
+
 const WEB_BASE_URL = "https://apontamento.unidal.pt";
 const ACCESS_KEY = "unidal_access_token";
 const REFRESH_KEY = "unidal_refresh_token";
@@ -21,7 +23,10 @@ export default function WebModuleScreen({ route }: any) {
   const path = route?.params?.path || "/";
   const title = route?.params?.title || "Unidal";
 
+  const webAllowed = canUseProductionWeb();
+
   useEffect(() => {
+    if (!webAllowed) return;
     let active = true;
 
     Promise.all([
@@ -45,7 +50,7 @@ export default function WebModuleScreen({ route }: any) {
     return () => {
       active = false;
     };
-  }, [signOut, user?.id]);
+  }, [signOut, user?.id, webAllowed]);
 
   const injectedJavaScript = useMemo(() => {
     if (!tokens || !user) return "";
@@ -69,6 +74,10 @@ export default function WebModuleScreen({ route }: any) {
         .join("") + " true;"
     );
   }, [tokens, user]);
+
+  if (!webAllowed) {
+    return <SafeAreaView style={styles.center}><Text style={styles.errorText}>Este módulo web não está disponível no ambiente de testes. Volte ao início e utilize os cadastros de Clientes e Obras da app.</Text></SafeAreaView>;
+  }
 
   if (error) {
     return (

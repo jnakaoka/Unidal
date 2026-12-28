@@ -14,6 +14,8 @@ import WebModuleScreen from "../screens/WebModuleScreen";
 import FaceAttendanceScreen from "../screens/FaceAttendanceScreen";
 import FaceAttendanceSiteScreen from "../screens/FaceAttendanceSiteScreen";
 
+import TestCatalogScreen from "../screens/TestCatalogScreen";
+
 const Stack = createNativeStackNavigator();
 
 function AppStack() {
@@ -38,6 +40,8 @@ function AppStack() {
           title: route?.params?.title || "Unidal",
         })}
       />
+
+      <Stack.Screen name="TestCatalog" component={TestCatalogScreen} options={({ route }: any) => ({ title: route.params?.title || "Cadastros" })} />
 
       {/* Mantidos durante a recuperação para não perder funcionalidades já implementadas. */}
       <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ title: "Dashboard" }} />
