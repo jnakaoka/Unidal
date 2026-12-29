@@ -19,3 +19,5 @@ from .material import Material, MaterialTamanho, PedidoMaterial, PedidoMaterialI
 
 from .documento import CategoriaDocumento, Documento, DocumentoVersao
 from .notificacao import EdicaoApontamento, Notificacao
+
+from .video_formacao import VideoFormacao

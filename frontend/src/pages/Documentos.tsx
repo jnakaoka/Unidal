@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import VideosFormacao from "./VideosFormacao";
 
 type Categoria = { id: number; nome: string; visibilidade: string; perfil_ids: number[]; usuario_ids: number[] };
 type Documento = { id: number; titulo: string; descricao: string; categoria_id: number; nome_original: string; criado_em: string };
@@ -14,6 +15,7 @@ const button = "rounded bg-red-700 px-3 py-2 text-white disabled:opacity-50";
 export default function Documentos() {
   const { user } = useAuth();
   const admin = user?.perfil === "admin";
+  const [aba, setAba] = useState<"documentos" | "videos">("documentos");
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [docs, setDocs] = useState<Documento[]>([]);
   const [destinos, setDestinos] = useState<{ perfis: Destino[]; usuarios: Destino[] }>({ perfis: [], usuarios: [] });
@@ -50,7 +52,11 @@ export default function Documentos() {
   const restrita = categoria.visibilidade === "perfis" || categoria.visibilidade === "usuarios";
   const selecionados = categoria.visibilidade === "perfis" ? categoria.perfil_ids : categoria.usuario_ids;
   return <div className="mx-auto max-w-5xl space-y-5">
-    <h1 className="text-2xl font-bold">Documentos da empresa</h1>
+    <h1 className="text-2xl font-bold">Documentos e Formação</h1>
+    <div className="flex flex-wrap gap-2" aria-label="Secções">
+      <button type="button" aria-pressed={aba === "documentos"} className={aba === "documentos" ? button : "rounded border px-3 py-2"} onClick={() => setAba("documentos")}>Documentos</button>
+      <button type="button" aria-pressed={aba === "videos"} className={aba === "videos" ? button : "rounded border px-3 py-2"} onClick={() => setAba("videos")}>Vídeos educativos</button>
+    </div>
     {erro && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{erro}</p>}
     {admin && <details className="rounded bg-white p-4 shadow" open={editId !== null}>
       <summary className="cursor-pointer font-semibold">Gerir categorias e permissões</summary>
@@ -61,11 +67,12 @@ export default function Documentos() {
           <option value="admin">Apenas administradores</option><option value="todos">Todos os funcionários</option><option value="perfis">Perfis selecionados</option><option value="usuarios">Funcionários selecionados</option>
         </select></label>
         {restrita && <fieldset className="max-h-60 overflow-y-auto rounded border p-3"><legend>Selecione os destinatários</legend>{(categoria.visibilidade === "perfis" ? destinos.perfis : destinos.usuarios).map(d => <label className="block py-1" key={d.id}><input type="checkbox" checked={selecionados.includes(d.id)} onChange={e => { const ids = e.target.checked ? [...selecionados, d.id] : selecionados.filter(id => id !== d.id); setCategoria({ ...categoria, [categoria.visibilidade === "perfis" ? "perfil_ids" : "usuario_ids"]: ids }); }}/> {d.nome}</label>)}</fieldset>}
-        <p className="text-sm text-gray-600">Administradores têm acesso a todas as categorias. Alterar estas permissões afeta todos os documentos da categoria.</p>
+        <p className="text-sm text-gray-600">Administradores têm acesso a todas as categorias. Alterar estas permissões afeta todos os documentos e vídeos da categoria.</p>
         <button className={button} disabled={busy || (restrita && !selecionados.length)}>Guardar categoria</button>
         <button className="ml-3 rounded border p-2" type="button" onClick={() => { setEditId(null); setCategoria(inicial); }}>Nova categoria / Cancelar edição</button>
       </form>
     </details>}
+    {aba === "documentos" ? <>
     {admin && <details className="rounded bg-white p-4 shadow"><summary className="cursor-pointer font-semibold">Publicar documento</summary>
       <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); const form = e.currentTarget; const data = new FormData(form); executar(async () => { await api.post("/documentos/", data, { headers: { "Content-Type": "multipart/form-data" } }); form.reset(); }); }}>
         <label className="block">Título<input name="titulo" className={input} required maxLength={200}/></label>
@@ -85,5 +92,6 @@ export default function Documentos() {
     </article>)}</div>
     {!docs.length && <p>Nenhum documento disponível.</p>}
     {historico && <section className="rounded border bg-white p-4"><div className="flex justify-between"><h2 className="font-semibold">Versões: {historico.doc.titulo}</h2><button onClick={() => setHistorico(null)}>Fechar</button></div>{historico.versoes.map(v => <button className="block py-2 text-red-700" key={v.id} onClick={() => descarregar(historico.doc, v.id, v.nome_original)}>{v.nome_original} · {new Date(v.criado_em + (v.criado_em.endsWith("Z") ? "" : "Z")).toLocaleString("pt-PT")}</button>)}</section>}
+    </> : <VideosFormacao admin={admin} categorias={categorias}/>}
   </div>;
 }

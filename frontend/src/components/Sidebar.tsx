@@ -22,7 +22,7 @@ const Sidebar = () => {
 
   const menuItems = [
     { label: "Registro de Horas", to: "/registro-horas", icon: <Clock size={18} />, showFor: ["admin", "operador", "motorista"] },
-    { label: "Documentos", to: "/documentos", icon: <FolderOpen size={18} />, showFor: ["admin", "operador", "motorista"] },
+    { label: "Documentos e Formação", to: "/documentos", icon: <FolderOpen size={18} />, showFor: ["admin", "operador", "motorista"] },
     { label: "Notificações", to: "/notificacoes", icon: <Bell size={18} />, showFor: ["admin"] },
     ...(podeOcorrencias ? [{ label: "Ocorrências", to: "/ocorrencias", icon: <ClipboardList size={18} />, showFor: ["admin", "operador"] }] : []),
     ...(podeEstaleiro ? [{ label: "Armazém", to: "/estaleiro", icon: <Warehouse size={18} />, showFor: ["admin", "operador"] }] : []),
