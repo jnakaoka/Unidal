@@ -127,3 +127,11 @@ def test_alembic_tem_um_so_head_e_merge_nao_altera_dados():
     revision=scripts.get_revision('d26c12290100')
     assert set(revision.down_revision)=={'a72c4e9b6100','c26c12280300'}
     assert revision.module.upgrade() is None
+
+
+def test_readiness_aceita_migracoes_posteriores_sem_aceitar_revisoes_incompletas():
+    from app.services.face_readiness import migration_includes_facial
+    for revision in ['d26c12290100', 'a6c34e29b715', 'b48d91c73e6f', 'c5a7f0831e2d']:
+        assert migration_includes_facial([revision])
+    for revisions in [[], ['a72c4e9b6100'], ['c26c12280300'], ['inexistente'], ['d26c12290100', 'a6c34e29b715']]:
+        assert not migration_includes_facial(revisions)

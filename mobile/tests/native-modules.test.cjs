@@ -62,7 +62,7 @@ const users = {
 };
 test("menus e acoes respeitam perfil, funcoes ativas e autoria", () => {
   const { policy: p, modules: m, data: d } = loader();
-  assert.equal(m.primaryModules.length, 15);
+  assert.equal(m.primaryModules.length, 18);
   for (const key of ["admin", "operator", "driver"])
     assert.equal(p.allowed(users[key], "all"), true);
   for (const permission of ["admin", "operational", "chief", "warehouse"]) {
@@ -379,4 +379,33 @@ test("alteracao de palavra-passe exige confirmacao e envia apenas o contrato da 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].data.new_password, "Nova#12345");
   assert.equal("confirm_password" in calls[0].data, false);
+});
+
+test("novos modulos mantem autorizacao e contratos multipart", async () => {
+  const requests=[];
+  const {modules:m,data:d}=loader({request:async r=>{requests.push(r);return {data:{id:5}};}});
+  const module=k=>m.modules.find(x=>x.key===k);
+  const holidays=module("holidays");
+  assert.equal(holidays.canCreate(users.admin),false);
+  assert.equal(holidays.canCreate(users.chief),true);
+  await assert.rejects(()=>d.save(holidays,{usuario_id:3,data_inicio:"2027-01-03",data_fim:"2027-01-04"},null,users.admin),/Sem permissão/);
+  assert.equal(d.canEdit(holidays,{pode_editar:false},users.chief),false);
+  assert.equal(d.canEdit(holidays,{pode_editar:true},users.chief),true);
+  await d.save(module("videos"),{titulo:"Formação",categoria_id:1,origem:"link",url_externa:"https://example.com/video",ativo:true},null,users.admin);
+  assert.ok(requests.at(-1).data.entries.some(([k,v])=>k==="url_externa"&&v==="https://example.com/video"));
+  await d.save(module("videos"),{titulo:"Alterado",categoria_id:1,origem:"link",url_externa:"https://example.com/novo",ativo:false},{id:5,origem:"link"},users.admin);
+  assert.equal(requests.at(-1).data.ativo,false);
+  assert.equal(requests.at(-1).data.entries,undefined);
+  await assert.rejects(()=>d.save(module("fleet"),{},null,users.driver),/Sem permissão/);
+  await d.save(module("fleetChecks"),{veiculo_id:3,data:"03/01/2027",itens:{dua:true,seguro:false,kit:null},cartoes:[{cartao_id:8,presente:false}],marcacoes:[],fotos:[{uri:"file://a",name:"a.jpg",mimeType:"image/jpeg"}],remover_fotos:[]},null,users.admin);
+  const entries=requests.at(-1).data.entries;
+  const payload=JSON.parse(entries.find(([k])=>k==="dados")[1]);
+  assert.equal(payload.data,"2027-01-03");
+  assert.equal(payload.itens.dua,true);
+  assert.equal(payload.itens.seguro,false);
+  assert.equal(payload.itens.kit,null);
+  assert.equal(payload.cartoes[0].presente,false);
+  assert.equal(entries.filter(([k])=>k==="fotos").length,1);
+  assert.equal(payload.fotos,undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(holidays.mapQuery({data_inicio:"2027-01-01",data_fim:"2027-01-31",incluir_encerradas:true}))),{inicio:"2027-01-01",fim:"2027-01-31",incluir_encerradas:true});
 });

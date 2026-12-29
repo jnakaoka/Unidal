@@ -18,13 +18,15 @@ export function defaults(fields: Field[], initial: Row = {}): Row {
       initial[f.key] ??
         (f.initial !== undefined
           ? f.initial
-          : f.type === "bool"
-            ? false
-            : f.type === "array" || f.type === "multi"
-              ? []
-              : f.type === "object"
-                ? defaults(f.fields || [])
-                : ""),
+          : f.type === "tri"
+            ? null
+            : f.type === "bool"
+              ? false
+              : f.type === "array" || f.type === "multi"
+                ? []
+                : f.type === "object"
+                  ? defaults(f.fields || [])
+                  : ""),
     ]),
   );
 }
@@ -63,7 +65,8 @@ export function serialize(fields: Field[], values: Row): Row {
     )
       throw Error("Preencha " + f.label + ".");
     if (v === undefined || v === null || v === "") {
-      if (f.type === "select" || f.type === "date") result[f.key] = null;
+      if (f.type === "select" || f.type === "date" || f.type === "tri")
+        result[f.key] = null;
       else if (v === "" && (f.type === "text" || !f.type)) result[f.key] = "";
       continue;
     }
@@ -85,7 +88,8 @@ export function serialize(fields: Field[], values: Row): Row {
 export async function list(module: Module, user: Person, filters: Row = {}) {
   if (!allowed(user, module.permission))
     throw Error("Sem permissão para este módulo.");
-  const params = { ...(module.query?.(user) || {}), ...period(filters) };
+  const mapped = module.mapQuery ? module.mapQuery(filters) : period(filters);
+  const params = { ...(module.query?.(user) || {}), ...mapped };
   if (module.key === "work" && !admin(user)) params.usuario_id = user.id;
   if (
     module.key === "days" &&
@@ -198,6 +202,7 @@ export function filtered(rows: Row[], filters: Row, search: string) {
 export function canEdit(module: Module, row: Row, user: Person) {
   return (
     !!module.edit &&
+    (!module.editWhen || module.editWhen(row)) &&
     allowed(user, module.editPermission || "admin") &&
     (module.key !== "work" || admin(user) || row.usuario_id === user.id)
   );
@@ -212,14 +217,17 @@ export async function save(
     !allowed(user, module.permission) ||
     !(original
       ? canEdit(module, original, user)
-      : allowed(user, module.createPermission || module.permission))
+      : allowed(user, module.createPermission || module.permission) &&
+        (!module.canCreate || module.canCreate(user)))
   )
     throw Error("Sem permissão para guardar.");
   let body = serialize(module.fields || [], values);
   body = module.prepare?.(body, original, user) || body;
-  const path = original
-    ? module.path.replace(/\/$/, "") + "/" + original.id
-    : module.path;
+  const path =
+    module.savePath?.(body, original) ||
+    (original
+      ? module.path.replace(/\/$/, "") + "/" + original.id
+      : module.path);
   if (module.key === "work") {
     if (body.transporte_veiculo_id) {
       const vehicles = await readSource("/veiculos/");
@@ -241,30 +249,31 @@ export async function save(
     await api.request({
       method: original ? "put" : "post",
       url: path,
-      data: multipart(body),
+      data: multipart(body, module.multipart?.(original)),
     })
   ).data;
 }
-export function multipart(body: Row) {
+export function multipart(body: Row, force = false) {
+  const isFile = (v: any) => v && typeof v === "object" && v.uri && v.name;
   if (
+    !force &&
     !Object.values(body).some(
-      (v) => v && typeof v === "object" && v.uri && v.name,
+      (v) => isFile(v) || (Array.isArray(v) && v.some(isFile)),
     )
   )
     return body;
   const form = new FormData();
   for (const [k, v] of Object.entries(body)) {
     if (v === null || v === undefined) continue;
-    form.append(
-      k,
-      v && typeof v === "object" && v.uri
-        ? ({
-            uri: v.uri,
-            name: v.name,
-            type: v.mimeType || "application/octet-stream",
-          } as any)
-        : String(v),
-    );
+    const appendFile = (f: any) =>
+      form.append(k, {
+        uri: f.uri,
+        name: f.name,
+        type: f.mimeType || "application/octet-stream",
+      } as any);
+    if (isFile(v)) appendFile(v);
+    else if (Array.isArray(v) && v.every(isFile)) v.forEach(appendFile);
+    else form.append(k, typeof v === "object" ? JSON.stringify(v) : String(v));
   }
   return form;
 }

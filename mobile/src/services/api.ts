@@ -9,7 +9,7 @@ console.log("API_BASE_URL:", API_BASE_URL);
 const ACCESS_KEY = "unidal_access_token";
 const REFRESH_KEY = "unidal_refresh_token";
 
-async function getAccessToken() {
+export async function getAccessToken() {
   return SecureStore.getItemAsync(ACCESS_KEY);
 }
 

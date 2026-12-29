@@ -58,7 +58,7 @@ function setup(user, api) {
         if (name.startsWith("."))
           return load(
             path.resolve(path.dirname(file), name) +
-              (name.endsWith("Fields") || name.endsWith("Screen")
+              (name.endsWith("Fields") || name.endsWith("Screen") || name.endsWith("HolidayCalendar")
                 ? ".tsx"
                 : ".ts"),
           );
@@ -204,4 +204,36 @@ test("falha ao gravar conserva formulario e explica erro do servidor", async () 
     "Cliente existente",
   );
   await act(async () => app.unmount());
+});
+
+test("calendario mostra nomes por dia e preserva limites de permissao",async()=>{
+ const calls=[];
+ const {Screen}=setup({id:3,perfil:{nome:"motorista"}}, {get:async(path,config)=>{calls.push({path,config});return {data:[{id:7,nome:"Funcionário",data_inicio:"2027-01-03",data_fim:"2027-01-05",estado:"aprovada",pode_editar:false,pode_cancelar:false}]};}});
+ let app;
+ await act(async()=>{app=Renderer.create(React.createElement(Screen,{route:{params:{moduleKey:"holidays"}},navigation:{}}));});
+ assert.ok(calls.some(c=>c.path==="/ferias/"&&c.config.params.inicio&&c.config.params.fim));
+ assert.equal(button(app,"Novo · Calendário de férias"),undefined);
+ await act(async()=>button(app,"Mês seguinte").props.onPress());
+ assert.ok(calls.length>=2);
+ await act(async()=>button(app,"Consultar").props.onPress());
+ assert.equal(button(app,"Editar"),undefined);
+ assert.equal(button(app,"Cancelar pedido"),undefined);
+ assert.equal(button(app,"Decidir pedido"),undefined);
+ await act(async()=>app.unmount());
+});
+
+test("verificacao carrega detalhe antes de editar sem perder checklist e cartoes",async()=>{
+ const paths=[];
+ const summary={id:6,data:"2026-12-29",matricula:"AA-12-BB",cancelada:false};
+ const full={...summary,veiculo_id:3,itens:{dua:true,seguro:false},cartoes:[{cartao_id:8,presente:false}],fotos:[11,12],marcacoes:[]};
+ const {Screen}=setup({id:1,perfil:{nome:"admin"}}, {get:async path=>{paths.push(path);return {data:path==="/frota/verificacoes"?[summary]:path==="/frota/verificacoes/6"?full:[]};}});
+ let app;
+ await act(async()=>{app=Renderer.create(React.createElement(Screen,{route:{params:{moduleKey:"fleetChecks"}},navigation:{}}));});
+ await act(async()=>button(app,"Consultar").props.onPress());
+ assert.ok(paths.includes("/frota/verificacoes/6"));
+ assert.ok(button(app,"Consultar fotografia 1"));
+ await act(async()=>button(app,"Editar").props.onPress());
+ assert.ok(JSON.stringify(app.toJSON()).includes("Em falta"));
+ assert.ok(button(app,"Guardar"));
+ await act(async()=>app.unmount());
 });

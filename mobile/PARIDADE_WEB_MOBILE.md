@@ -87,3 +87,15 @@ criar/editar apontamento completo, materiais com tamanhos/substituição/parcial
 restrita e versões de ficheiro, transferência/desassociação e seguro/validade, relatórios
 com legados e perdas de ligação. Validar PDFs, seleção e partilha no Android físico.
 Nenhuma publicação, migração ou acesso à base de produção foi realizado por esta entrega.
+
+## Módulos adicionais integrados em 29/12/2026
+
+| Módulo | Mobile nativo | Permissões da API |
+|---|---|---|
+| Vídeos de formação | Lista, publicação por link/ficheiro, edição/ativação, reprodução autenticada e abertura de links HTTPS | Leitura por categoria; gestão administrativa |
+| Férias | Calendário mensal com nomes e estados, pesquisa/período, pedidos, edição, decisão e cancelamento | Chefes ativos pedem; administrativo decide; restantes consultam apenas os próprios períodos |
+| Frota | Cadastro existente, validades, cartões e associações, quilometragem, verificações, fotografias, marcações, alertas, PDF/Excel/ICS | Exclusivo de administradores ativos |
+
+As verificações usam três estados (por verificar/presente/em falta). Na nova verificação, o botão de carregar cartões consulta as associações da viatura na data indicada; a edição mantém o snapshot histórico. As fotos existentes podem ser consultadas e retiradas; as novas são enviadas em multipart. A API valida limites e permissões.
+
+É necessário gerar e instalar um novo APK: foi adicionado `expo-video` compatível com SDK 54. A publicação do backend/frontend não atualiza o APK instalado. Validar reprodução, seleção de fotografias, partilha de ficheiros e calendário num dispositivo antes da distribuição geral. Os testes automatizados não substituem esta validação.

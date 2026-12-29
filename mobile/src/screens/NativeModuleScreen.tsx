@@ -1,3 +1,5 @@
+import HolidayCalendar from "../native/HolidayCalendar";
+import { monthPeriod } from "../native/additionalModules";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -200,34 +202,87 @@ export default function NativeModuleScreen({ route, navigation }: any) {
       if (module?.autoLoad !== false) void load();
     }, [module?.key, user?.id]),
   );
-  function open(original: Row | null) {
+  async function open(original: Row | null) {
     if (!module || !user) return;
-    const value = defaults(
-      module.fields || [],
-      original
-        ? module.beforeEdit?.(original) || original
-        : module.initial?.(user) || {},
-    );
-    setForm({
-      fields: module.fields || [],
-      value,
-      original,
-      title:
-        module.key === "password"
-          ? "Alterar palavra-passe"
-          : original
-            ? "Editar registo"
-            : "Novo registo",
-    });
-    setError("");
+    try {
+      if (original && module.detailPath)
+        original = (await api.get(module.detailPath(original))).data;
+      let fields = module.fields || [];
+      if (module.key === "videos")
+        fields = fields
+          .filter(
+            (f) =>
+              (original || f.key !== "ativo") &&
+              (!original || f.key !== "ficheiro"),
+          )
+          .map((f) =>
+            original && f.key === "origem" ? { ...f, locked: () => true } : f,
+          );
+      if (original && module.key === "fleetChecks")
+        fields = fields.map((f) =>
+          ["veiculo_id", "data"].includes(f.key)
+            ? { ...f, locked: () => true }
+            : f,
+        );
+      if (original && module.key === "holidays")
+        fields = fields.map((f) =>
+          f.key === "usuario_id" ? { ...f, locked: () => true } : f,
+        );
+      if (original && module.key === "fleetMarkers")
+        fields = fields.map((f) =>
+          f.key === "veiculo_id" ? { ...f, locked: () => true } : f,
+        );
+      if (module.key === "fleetChecks")
+        fields = fields.map((f) =>
+          f.key === "remover_fotos"
+            ? {
+                ...f,
+                choices: (original?.fotos || []).map(
+                  (id: number, i: number) => ({
+                    id,
+                    nome: `Fotografia ${i + 1}`,
+                  }),
+                ),
+              }
+            : f,
+        );
+      const value = defaults(
+        fields,
+        original
+          ? module.beforeEdit?.(original) || original
+          : module.initial?.(user) || {},
+      );
+      if (module.key === "fleetChecks") value.fotos = [];
+      setForm({
+        fields,
+        value,
+        original,
+        title:
+          module.key === "password"
+            ? "Alterar palavra-passe"
+            : original
+              ? "Editar registo"
+              : "Novo registo",
+      });
+      setError("");
+    } catch (e) {
+      setError(message(e));
+    }
   }
   async function action(a: Action, row: Row) {
     if (!user || !allowed(user, a.permission || module!.permission)) return;
     setError("");
     try {
+      if (a.screen) {
+        navigation.navigate(a.screen, { video: row });
+        return;
+      }
       if (a.download) {
         setBusy(true);
-        await download(a.path(row), row.nome_original || "documento");
+        await download(
+          a.path(row),
+          a.fileName?.(row) || row.nome_original || "documento",
+        );
         setBusy(false);
         return;
       }
@@ -312,29 +367,46 @@ export default function NativeModuleScreen({ route, navigation }: any) {
     ]);
   }
   async function remove(row: Row) {
-    if (!module || !user || !admin(user) || lock.current) return;
-    Alert.alert("Eliminar registo?", "Esta ação altera o registo existente.", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Eliminar",
-        style: "destructive",
-        onPress: () => {
-          lock.current = true;
-          setBusy(true);
-          api
-            .delete(module.path.replace(/\/$/, "") + "/" + row.id)
-            .then(async () => {
-              setSelected(null);
-              setRows(await list(module, user, filter));
-            })
-            .catch((e) => setError(message(e)))
-            .finally(() => {
-              lock.current = false;
-              setBusy(false);
-            });
+    if (
+      !module ||
+      !user ||
+      !allowed(user, module.removePermission || "admin") ||
+      (module.removeWhen && !module.removeWhen(row)) ||
+      lock.current
+    )
+      return;
+    Alert.alert(
+      (module.removeLabel || "Eliminar registo") + "?",
+      "Esta ação altera o registo existente.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: module.removeLabel || "Eliminar",
+          style: "destructive",
+          onPress: () => {
+            lock.current = true;
+            setBusy(true);
+            api
+              .delete(module.path.replace(/\/$/, "") + "/" + row.id)
+              .then(async () => {
+                setSelected(null);
+                setRows(
+                  await list(
+                    module,
+                    user,
+                    serialize(module.filters || [], filter),
+                  ),
+                );
+              })
+              .catch((e) => setError(message(e)))
+              .finally(() => {
+                lock.current = false;
+                setBusy(false);
+              });
+          },
         },
-      },
-    ]);
+      ],
+    );
   }
   const visible = (module ? filtered(rows, applied, q) : []).sort((a, b) => {
     const compare = String(a.data || a.criado_em || "").localeCompare(
@@ -395,6 +467,31 @@ export default function NativeModuleScreen({ route, navigation }: any) {
           </Text>
         )}
         {!!notice && <Text accessibilityLiveRegion="polite">{notice}</Text>}
+        {module.key === "holidays" && (
+          <HolidayCalendar
+            rows={rows}
+            month={
+              applied.data_inicio || applied.inicio || monthPeriod().data_inicio
+            }
+            disabled={busy}
+            onMonth={(range) => {
+              const next = { ...filter, ...range };
+              setFilter(next);
+              void load(next);
+            }}
+            onSelect={(r) => setSelected(r)}
+          />
+        )}
+        {(module.toolbarActions || [])
+          .filter((a) => allowed(user, a.permission || module.permission))
+          .map((a) => (
+            <Button
+              key={a.label}
+              title={a.label}
+              disabled={busy}
+              onPress={() => void action(a, {})}
+            />
+          ))}
         {!!module.filters?.length && (
           <View style={styles.card}>
             <Text style={styles.heading}>Filtros</Text>
@@ -426,7 +523,8 @@ export default function NativeModuleScreen({ route, navigation }: any) {
           </View>
         )}
         {module.create &&
-          allowed(user, module.createPermission || module.permission) && (
+          allowed(user, module.createPermission || module.permission) &&
+          (!module.canCreate || module.canCreate(user)) && (
             <Button
               title={
                 module.key === "password"
@@ -592,8 +690,15 @@ export default function NativeModuleScreen({ route, navigation }: any) {
             <Button
               title="Consultar"
               onPress={() => {
-                setSelected(row);
                 setExtra(null);
+                if (module.detailPath) {
+                  setBusy(true);
+                  api
+                    .get(module.detailPath(row))
+                    .then((r) => setSelected(r.data))
+                    .catch((e) => setError(message(e)))
+                    .finally(() => setBusy(false));
+                } else setSelected(row);
               }}
             />
           </View>
@@ -619,6 +724,27 @@ export default function NativeModuleScreen({ route, navigation }: any) {
           <>
             <Text style={styles.heading}>Detalhes</Text>
             {details(selected, module.display)}
+            {module.key === "fleetChecks" &&
+              (selected.fotos || []).map((id: number, i: number) => (
+                <Button
+                  key={id}
+                  title={`Consultar fotografia ${i + 1}`}
+                  disabled={busy}
+                  onPress={() =>
+                    void action(
+                      {
+                        label: "Fotografia",
+                        download: true,
+                        permission: "admin",
+                        path: () =>
+                          `/frota/verificacoes/${selected.id}/fotos/${id}`,
+                        fileName: () => `foto-${id}.jpg`,
+                      },
+                      selected,
+                    )
+                  }
+                />
+              ))}
             {canEdit(module, selected, user) && (
               <Button
                 title="Editar"
@@ -626,13 +752,18 @@ export default function NativeModuleScreen({ route, navigation }: any) {
                 onPress={() => open(selected)}
               />
             )}
-            {module.remove && admin(user) && (
-              <Button
-                title={module.key === "documents" ? "Arquivar" : "Eliminar"}
-                disabled={busy}
-                onPress={() => void remove(selected)}
-              />
-            )}
+            {module.remove &&
+              allowed(user, module.removePermission || "admin") &&
+              (!module.removeWhen || module.removeWhen(selected)) && (
+                <Button
+                  title={
+                    module.removeLabel ||
+                    (module.key === "documents" ? "Arquivar" : "Eliminar")
+                  }
+                  disabled={busy}
+                  onPress={() => void remove(selected)}
+                />
+              )}
             {(module.actions || [])
               .filter(
                 (a) =>
@@ -757,6 +888,38 @@ export default function NativeModuleScreen({ route, navigation }: any) {
                 onChange={(v) => setForm({ ...form, value: v })}
                 user={user}
                 disabled={busy}
+              />
+            )}
+            {module.key === "fleetChecks" && form && !form.original && (
+              <Button
+                title="Carregar cartões associados à viatura nesta data"
+                disabled={busy}
+                onPress={() => {
+                  try {
+                    const v = serialize(form.fields, form.value);
+                    if (!v.veiculo_id || !v.data)
+                      throw Error("Selecione a viatura e a data.");
+                    setBusy(true);
+                    api
+                      .get(`/frota/viaturas/${v.veiculo_id}/cartoes`, {
+                        params: { data: v.data },
+                      })
+                      .then((r) =>
+                        setForm((current) =>
+                          current
+                            ? {
+                                ...current,
+                                value: { ...current.value, cartoes: r.data },
+                              }
+                            : null,
+                        ),
+                      )
+                      .catch((e) => setError(message(e)))
+                      .finally(() => setBusy(false));
+                  } catch (e) {
+                    setError(message(e));
+                  }
+                }}
               />
             )}
             <Button title="Guardar" disabled={busy} onPress={confirm} />

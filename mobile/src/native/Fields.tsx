@@ -121,6 +121,7 @@ function Choice({
       )
     : null;
   const choices: Row[] =
+    field.choices ||
     variants ||
     (field.options
       ? field.options.map((v) => ({ id: v, nome: v }))
@@ -254,7 +255,7 @@ export function Fields({
     <View style={{ gap: 12 }}>
       {!!error && <Text style={styles.error}>{error}</Text>}
       {fields
-        .filter((f) => !f.show || f.show(value))
+        .filter((f) => !f.hidden && (!f.show || f.show(value)))
         .map((f) => {
           const v = value[f.key],
             locked = disabled || !!f.locked?.(user, value);
@@ -284,6 +285,21 @@ export function Fields({
                   disabled={locked}
                   parent={value}
                 />
+              ) : f.type === "tri" ? (
+                <View style={styles.row}>
+                  {[
+                    { value: null, label: "Por verificar" },
+                    { value: true, label: "Presente / Conforme" },
+                    { value: false, label: "Em falta" },
+                  ].map((o) => (
+                    <Button
+                      key={o.label}
+                      title={(v === o.value ? "✓ " : "") + o.label}
+                      disabled={locked}
+                      onPress={() => set(o.value)}
+                    />
+                  ))}
+                </View>
               ) : f.type === "bool" ? (
                 <TouchableOpacity
                   accessibilityRole="checkbox"
@@ -341,17 +357,22 @@ export function Fields({
                 </View>
               ) : f.type === "file" ? (
                 <>
-                  <Text>{v?.name || "Nenhum ficheiro selecionado"}</Text>
+                  <Text>
+                    {(Array.isArray(v)
+                      ? v.map((x) => x.name).join(", ")
+                      : v?.name) || "Nenhum ficheiro selecionado"}
+                  </Text>
                   <Button
                     title="Selecionar ficheiro"
                     disabled={locked}
                     onPress={() => {
                       DocumentPicker.getDocumentAsync({
                         copyToCacheDirectory: true,
-                        multiple: false,
+                        multiple: !!f.multiple,
                       })
                         .then((r) => {
-                          if (!r.canceled) set(r.assets[0]);
+                          if (!r.canceled)
+                            set(f.multiple ? r.assets : r.assets[0]);
                         })
                         .catch((e) => setError(message(e)));
                     }}

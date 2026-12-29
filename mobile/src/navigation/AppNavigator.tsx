@@ -1,3 +1,4 @@
+import TrainingVideoScreen from "../screens/TrainingVideoScreen";
 import React from "react";
 import { ActivityIndicator, View } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
@@ -38,6 +39,12 @@ function AppStack() {
         options={({ route }: any) => ({
           title: route.params?.title || "Unidal",
         })}
+      />
+
+      <Stack.Screen
+        name="TrainingVideo"
+        component={TrainingVideoScreen}
+        options={{ title: "Vídeo de formação" }}
       />
 
       {/* Mantidos durante a recuperação para não perder funcionalidades já implementadas. */}

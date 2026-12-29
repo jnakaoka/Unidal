@@ -1,9 +1,13 @@
+import { additionalModules } from "./additionalModules";
 import { Person, Permission, admin, hasFunction } from "./policy";
 export type Row = Record<string, any>;
 export type Field = {
   key: string;
   label: string;
+  hidden?: boolean;
   integer?: boolean;
+  multiple?: boolean;
+  choices?: { id: any; nome: string }[];
   variantOf?: string;
   maxLength?: number;
   type?:
@@ -12,6 +16,7 @@ export type Field = {
     | "date"
     | "password"
     | "bool"
+    | "tri"
     | "select"
     | "multi"
     | "array"
@@ -39,6 +44,8 @@ export type Action = {
   rowsKey?: string;
   when?: (r: Row) => boolean;
   download?: boolean;
+  fileName?: (r: Row) => string;
+  screen?: string;
 };
 export type Module = {
   key: string;
@@ -62,6 +69,16 @@ export type Module = {
   display?: string[];
   report?: boolean;
   autoLoad?: boolean;
+  canCreate?: (u: Person) => boolean;
+  editWhen?: (r: Row) => boolean;
+  removePermission?: Permission;
+  removeWhen?: (r: Row) => boolean;
+  removeLabel?: string;
+  detailPath?: (r: Row) => string;
+  savePath?: (v: Row, original: Row | null) => string;
+  multipart?: (original: Row | null) => boolean;
+  mapQuery?: (filters: Row) => Row;
+  toolbarActions?: Action[];
 };
 export const text = (key: string, label: string, required = false): Field => ({
   key,
@@ -528,7 +545,7 @@ export const modules: Module[] = [
       text("descricao", "Descrição"),
       { key: "ficheiro", label: "Ficheiro", type: "file", required: true },
     ],
-    links: ["categories"],
+    links: ["categories", "videos"],
     actions: [
       {
         label: "Descarregar",
@@ -961,6 +978,7 @@ export const modules: Module[] = [
     },
   },
 ];
+modules.push(...additionalModules());
 export const primaryModules = [
   "dashboard",
   "work",
@@ -968,6 +986,9 @@ export const primaryModules = [
   "driversReport",
   "days",
   "documents",
+  "videos",
+  "holidays",
+  "fleet",
   "notifications",
   "occurrences",
   "warehouse",
@@ -998,6 +1019,8 @@ export const webPaths: Record<string, string> = {
   "/documentos": "documents",
   "/notificacoes": "notifications",
   "/change-password": "password",
+  "/ferias": "holidays",
+  "/frota": "fleet",
 };
 for (const module of modules)
   for (const action of module.actions || [])
