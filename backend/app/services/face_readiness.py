@@ -14,6 +14,22 @@ MODELS = (FaceProfile, FaceAttendanceSite, FaceAttendanceSession, FaceAttendance
 TARGET_REVISION = 'd26c12290100'
 
 
+def migration_includes_facial(revisions):
+    """Accept only known single heads containing the required facial migrations."""
+    if len(revisions) != 1:
+        return False
+    if revisions[0] == TARGET_REVISION:
+        return True
+    from alembic.script import ScriptDirectory
+    from alembic.script.revision import ResolutionError, RangeNotAncestorError
+    from alembic.util.exc import CommandError
+    try:
+        scripts = ScriptDirectory(str(Path(__file__).resolve().parents[2] / "alembic"))
+        return any(r.revision == revisions[0] for r in scripts.iterate_revisions(revisions[0], TARGET_REVISION))
+    except (ResolutionError, RangeNotAncestorError, CommandError):
+        return False
+
+
 def check(db):
     inspector = inspect(db.get_bind())
     existing = set(inspector.get_table_names())
@@ -71,7 +87,7 @@ def check(db):
     schema_ok = not missing_tables and not missing_columns and not missing_unique
     identity = db.execute(text('SELECT DATABASE()')).scalar() if db.get_bind().dialect.name == 'mysql' else db.get_bind().url.database
     return {'database': identity, 'alembic_revisions': revisions, 'target_revision': TARGET_REVISION,
-            'migration_ready': revisions == [TARGET_REVISION], 'schema_ready': schema_ok, 'missing_tables': missing_tables, 'missing_columns': missing_columns, 'missing_unique_constraints': missing_unique, 'runtime_issues': runtime_issues,
+            'migration_ready': migration_includes_facial(revisions), 'schema_ready': schema_ok, 'missing_tables': missing_tables, 'missing_columns': missing_columns, 'missing_unique_constraints': missing_unique, 'runtime_issues': runtime_issues,
             'pilot_configuration_issues': issues, 'configured_for_pilot': rollout.pilot_configured(),
             'attendance_enabled': rollout.attendance_enabled(), 'integration_enabled': rollout.integration_enabled(),
             'release_checks_pending': ['ensaio MySQL numa cópia da base', 'prova de vida', 'validação com participantes e intervenção de máquinas']}

@@ -23,3 +23,5 @@ from .notificacao import EdicaoApontamento, Notificacao
 
 from .face_attendance import FaceAttendanceSite, FaceAttendanceSession, FaceAttendanceCapture, FaceAttendanceMark
 from .face_attendance import FaceAttendanceIntegration
+
+from .video_formacao import VideoFormacao
