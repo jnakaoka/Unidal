@@ -3,6 +3,7 @@
 from .perfil import Perfil
 from .funcao import Funcao, usuario_funcoes
 from .user import User
+from .ferias import Ferias
 from .projeto import Projeto
 from .cliente import Cliente
 from .obra import Obra

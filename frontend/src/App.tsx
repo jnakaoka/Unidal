@@ -20,6 +20,7 @@ import ControleCartoes from "./pages/ControleCartoes";
 import Maquinas from "./pages/Maquinas";
 import Ocorrencias from "./pages/Ocorrencias";
 import Estaleiro from "./pages/Estaleiro";
+import CalendarioFerias from "./pages/CalendarioFerias";
 import Documentos from "./pages/Documentos";
 import Notificacoes from "./pages/Notificacoes";
 
@@ -56,6 +57,7 @@ const App: React.FC = () => {
         <Route path="clientes" element={<Clientes />} />
         <Route path="obras" element={<Obras />} />
         <Route path="change-password" element={<ChangePassword />} />
+        <Route path="ferias" element={<CalendarioFerias />} />
         <Route path="controle-cartoes" element={<PrivateRoute allowedProfiles={["admin"]}><ControleCartoes /></PrivateRoute>}/>
         <Route path="maquinas" element={<PrivateRoute allowedProfiles={["admin"]}><Maquinas /></PrivateRoute>}/>
         <Route path="ocorrencias" element={<PrivateRoute allowedProfiles={["admin", "operador"]}><Ocorrencias /></PrivateRoute>}/>

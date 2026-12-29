@@ -5,6 +5,7 @@ import { Clock, BarChartBig, UserCog, LogOut, CreditCard, ChevronDown, Wrench, C
 import { useAuth } from "@/context/AuthContext";
 import { useLayout } from "@/context/LayoutContext";
 import clsx from "clsx";
+import { CalendarDays } from "lucide-react";
 
 const Sidebar = () => {
   const { isSidebarOpen, closeSidebar } = useLayout();
@@ -31,6 +32,7 @@ const Sidebar = () => {
     { label: "Obras", to: "/obras", icon: <UserCog size={18} />, showFor: ["admin"] },
     { label: "Controle de cartões", to: "/controle-cartoes", icon: <CreditCard size={18} />, showFor: ["admin"] },
     { label: "Máquinas", to: "/maquinas", icon: <Wrench size={18} />, showFor: ["admin"] },
+    { label: "Calendário de férias", to: "/ferias", icon: <CalendarDays size={18} />, showFor: ["admin", "operador", "motorista"] },
   ];
 
   const visibleMenuItems = menuItems.filter(item => item.showFor.includes(user?.perfil || ""));

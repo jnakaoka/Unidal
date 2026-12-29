@@ -21,6 +21,7 @@ from app.routes.veiculo_condutor_associacao import (
 )
 from app.routes.ocorrencia import router as ocorrencia_router
 from app.routes.material import router as material_router
+from app.routes.ferias import router as ferias_router
 
 app = FastAPI()
 
@@ -58,6 +59,7 @@ app.include_router(cartao_veiculo_associacao_router, prefix="/cartao-veiculo-ass
 app.include_router(veiculo_condutor_associacao_router, prefix="/veiculo-condutor-associacoes", tags=["Condutores por Veículo"])
 app.include_router(ocorrencia_router, prefix="/ocorrencias", tags=["Ocorrências"])
 app.include_router(material_router, prefix="/materiais", tags=["Materiais / Estaleiro"])
+app.include_router(ferias_router)
 
 # from fastapi import FastAPI
 # from app.routes.user import router as user_router
