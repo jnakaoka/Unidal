@@ -125,3 +125,6 @@ app.include_router(video_formacao_router)
 
 from app.routes.ferias import router as ferias_router
 app.include_router(ferias_router)
+
+from app.routes.frota import router as frota_router
+app.include_router(frota_router)

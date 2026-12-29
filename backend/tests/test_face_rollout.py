@@ -123,7 +123,7 @@ def test_alembic_tem_um_so_head_e_merge_nao_altera_dados():
     cfg=Config()
     cfg.set_main_option('script_location',str(Path(__file__).parents[1]/'alembic'))
     scripts=ScriptDirectory.from_config(cfg)
-    assert scripts.get_heads()==['b48d91c73e6f']
+    assert scripts.get_heads()==['c5a7f0831e2d']
     revision=scripts.get_revision('d26c12290100')
     assert set(revision.down_revision)=={'a72c4e9b6100','c26c12280300'}
     assert revision.module.upgrade() is None

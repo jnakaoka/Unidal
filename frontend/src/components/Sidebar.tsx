@@ -1,7 +1,7 @@
 // Sidebar.tsx
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Clock, BarChartBig, UserCog, LogOut, CreditCard, ChevronDown, Wrench, ClipboardList, Warehouse, FolderOpen, Bell, CalendarDays } from "lucide-react";
+import { Clock, BarChartBig, UserCog, LogOut, CreditCard, ChevronDown, Wrench, ClipboardList, Warehouse, FolderOpen, Bell, CalendarDays, Truck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLayout } from "@/context/LayoutContext";
 import clsx from "clsx";
@@ -21,6 +21,7 @@ const Sidebar = () => {
   };
 
   const menuItems = [
+    { label: "Gestão de viaturas", to: "/frota", icon: <Truck size={18} />, showFor: ["admin"] },
     { label: "Calendário de férias", to: "/ferias", icon: <CalendarDays size={18} />, showFor: ["admin", "operador", "motorista"] },
     { label: "Registo de Trabalho", to: "/registro-horas", icon: <Clock size={18} />, showFor: ["admin", "operador", "motorista"] },
     { label: "Documentos e Formação", to: "/documentos", icon: <FolderOpen size={18} />, showFor: ["admin", "operador", "motorista"] },

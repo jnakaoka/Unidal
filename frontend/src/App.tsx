@@ -24,6 +24,8 @@ import Estaleiro from "./pages/Estaleiro";
 import Documentos from "./pages/Documentos";
 import Notificacoes from "./pages/Notificacoes";
 
+const GestaoViaturas = React.lazy(() => import("./pages/GestaoViaturas"));
+
 const App: React.FC = () => {
   return (
     <Routes>
@@ -61,6 +63,7 @@ const App: React.FC = () => {
         <Route path="maquinas" element={<PrivateRoute allowedProfiles={["admin"]}><Maquinas /></PrivateRoute>}/>
         <Route path="ocorrencias" element={<PrivateRoute allowedProfiles={["admin", "operador"]}><Ocorrencias /></PrivateRoute>}/>
         <Route path="ferias" element={<CalendarioFerias />} />
+        <Route path="frota" element={<PrivateRoute allowedProfiles={["admin"]}><React.Suspense fallback={<p>A carregar gestão de viaturas…</p>}><GestaoViaturas /></React.Suspense></PrivateRoute>} />
         <Route path="estaleiro" element={<PrivateRoute allowedProfiles={["admin", "operador"]}><Estaleiro /></PrivateRoute>}/>
       </Route>
 

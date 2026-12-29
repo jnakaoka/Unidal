@@ -27,3 +27,5 @@ from .face_attendance import FaceAttendanceIntegration
 from .video_formacao import VideoFormacao
 
 from .ferias import Ferias
+
+from .frota import FrotaDados, FrotaVerificacao, FrotaKm, FrotaMarcacao, FrotaFoto

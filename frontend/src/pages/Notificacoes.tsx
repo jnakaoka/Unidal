@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../services/api";
 import { formatarAlteracao } from "../utils/alteracoes";
 
@@ -6,6 +7,8 @@ type Evento = { id: number; registro_id: number; autor_nome: string; resumo: str
 type Resultado = { items: Evento[]; nao_lidas: number; total: number };
 const campos: Record<string, string> = { observacao: "Observação", horas: "Horas", data: "Data", equipa: "Equipa", obra_id: "Obra (ID)", cliente_id: "Cliente (ID)", metros_quadrados: "Metros quadrados", intervencao_maquinas_opcoes: "Intervenção de máquinas", double_journey_lider: "Double Journey do chefe", transporte_maquina_ids: "Máquinas transportadas (IDs)" };
 export default function Notificacoes() {
+  const [frota, setFrota] = useState<number | null>(null);
+  useEffect(() => { const atualizar = () => api.get("/frota/alertas").then(r => setFrota(r.data.notificacoes)).catch(() => {}); atualizar(); const t = setInterval(atualizar, 30000); return () => clearInterval(t); }, []);
   const [dados, setDados] = useState<Resultado>({ items: [], nao_lidas: 0, total: 0 });
   const [offset, setOffset] = useState(0);
   const [nomesUsuarios, setNomesUsuarios] = useState<Record<number, string>>({});
@@ -34,7 +37,7 @@ export default function Notificacoes() {
       </table>
     </div>;
   }
-  return <div className="mx-auto max-w-5xl space-y-4"><h1 className="text-2xl font-bold">Edições de apontamentos</h1><p>{dados.nao_lidas} notificações não lidas</p>{erro && <p role="alert" className="text-red-700">{erro}</p>}
+  return <div className="mx-auto max-w-5xl space-y-4"><h1 className="text-2xl font-bold">Notificações</h1><Link to="/frota?aba=alertas" className="block rounded border bg-white p-4 text-red-700 font-semibold">Gestão de viaturas — {frota === null ? "Consultar alertas" : `${frota} alerta(s) ativos`}</Link><h2 className="text-xl font-bold">Edições de apontamentos</h2><p>{dados.nao_lidas} notificações não lidas</p>{erro && <p role="alert" className="text-red-700">{erro}</p>}
     {dados.items.map(e => <article key={e.id} className={`rounded border bg-white p-4 ${!e.lida_em ? "border-red-500" : "border-gray-200"}`}><h2 className="font-semibold">{e.resumo}</h2><p className="text-sm text-gray-600">{new Date(e.criado_em + (e.criado_em.endsWith("Z") ? "" : "Z")).toLocaleString("pt-PT")}</p><details><summary className="my-2 cursor-pointer text-red-700">Ver alterações</summary>{tabela(e.alteracoes)}</details><div className="flex gap-4">{!e.lida_em && <button className="rounded border p-2" onClick={() => ler(e.id)}>Marcar como lida</button>}<button className="text-red-700" onClick={async () => { try { setHistorico({ id: e.registro_id, eventos: (await api.get(`/notificacoes/apontamentos/${e.registro_id}/historico`)).data }); } catch { setErro("Não foi possível carregar o histórico."); } }}>Histórico do apontamento #{e.registro_id}</button></div></article>)}
     {!dados.items.length && <p>Nenhuma notificação disponível.</p>}
     <div className="flex gap-3"><button disabled={!offset} onClick={() => setOffset(offset - 50)}>Anterior</button><button disabled={offset + 50 >= dados.total} onClick={() => setOffset(offset + 50)}>Seguinte</button></div>
