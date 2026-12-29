@@ -13,5 +13,7 @@ python-multipart
 bcrypt<4.0.0
 pandas
 openpyxl
+Pillow>=11,<13
+reportlab>=4,<5
 
-
+tzdata

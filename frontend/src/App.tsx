@@ -17,6 +17,7 @@ import Clientes from "./pages/Clientes";
 import Obras from "./pages/Obras";
 import ChangePassword from "./pages/ChangePassword";
 import ControleCartoes from "./pages/ControleCartoes";
+const GestaoViaturas = React.lazy(() => import("./pages/GestaoViaturas"));
 import Maquinas from "./pages/Maquinas";
 import Ocorrencias from "./pages/Ocorrencias";
 import Estaleiro from "./pages/Estaleiro";
@@ -56,6 +57,7 @@ const App: React.FC = () => {
         <Route path="clientes" element={<Clientes />} />
         <Route path="obras" element={<Obras />} />
         <Route path="change-password" element={<ChangePassword />} />
+        <Route path="frota" element={<PrivateRoute allowedProfiles={["admin"]}><React.Suspense fallback={<p>A carregar gestão de viaturas…</p>}><GestaoViaturas /></React.Suspense></PrivateRoute>} />
         <Route path="controle-cartoes" element={<PrivateRoute allowedProfiles={["admin"]}><ControleCartoes /></PrivateRoute>}/>
         <Route path="maquinas" element={<PrivateRoute allowedProfiles={["admin"]}><Maquinas /></PrivateRoute>}/>
         <Route path="ocorrencias" element={<PrivateRoute allowedProfiles={["admin", "operador"]}><Ocorrencias /></PrivateRoute>}/>

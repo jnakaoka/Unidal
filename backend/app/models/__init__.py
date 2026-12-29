@@ -7,6 +7,7 @@ from .projeto import Projeto
 from .cliente import Cliente
 from .obra import Obra
 from .veiculo import Veiculo
+from .frota import FrotaDados, FrotaVerificacao, FrotaKm, FrotaMarcacao, FrotaFoto
 from .maquina import Maquina
 from .cartao import Cartao
 from .registro_hora import RegistroHora
