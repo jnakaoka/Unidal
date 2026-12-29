@@ -155,3 +155,12 @@ Atualizar API e gerar novo APK (sem migração). Na revisão, ativar **Interven�
 máquinas**, selecionar opção, empresa/m² ou quantidade e os maquinistas pelo nome.
 Só aparecem funcionários com diária confirmada na sessão; inclui o próprio responsável
 se estiver validado e autorizado para a obra. As opções são gravadas no apontamento normal.
+
+## Módulos nativos do sistema
+
+O menu passou a abrir ecrãs React Native para os módulos do web. Ver
+`PARIDADE_WEB_MOBILE.md` para fluxos/perfis e testes. Depois de preservar configurações
+locais e atualizar o branch, executar `npm install` dentro de mobile, validar TypeScript
++ expo doctor e gerar APK novo: existem dependências nativas de documentos e partilha.
+O APK anterior não contém esses módulos. Não é necessária migração extra nesta alteração;
+a base de testes deve já ter o schema completo dos módulos do sistema.

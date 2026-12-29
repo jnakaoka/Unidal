@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import * as SecureStore from "expo-secure-store";
 import { authApi } from "../services/api";
 
@@ -12,6 +18,8 @@ type User = {
   email: string;
   name: string;
   perfil: Perfil | null;
+  is_active?: boolean;
+  funcoes?: { codigo: string; nome?: string; is_active: boolean }[];
 };
 
 type AuthState = {
@@ -78,7 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signIn,
       signOut,
     }),
-    [user, isLoading]
+    [user, isLoading],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,105 +1,46 @@
 import React, { useEffect, useState } from "react";
 import { faceAttendanceApi } from "../services/faceAttendance";
-import { Image, SafeAreaView, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from "react-native";
+import {
+  Image,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { AppText as Text } from "../components/AppTypography";
 import { useAuth } from "../contexts/AuthContext";
 
-import { isFaceTestApp, moduleTarget } from "../utils/moduleEnvironment";
-
-type ModuleItem = {
-  title: string;
-  subtitle: string;
-  path: string;
-  icon: string;
-  perfis: string[];
-};
-
-const MODULES: ModuleItem[] = [
-  {
-    title: "Registo de trabalho",
-    subtitle: "Apontamentos, equipa e produção",
-    path: "/registro-horas",
-    icon: "◷",
-    perfis: ["admin", "operador", "motorista"],
-  },
-  {
-    title: "Obras e produção",
-    subtitle: "Relatório operacional",
-    path: "/relatorios",
-    icon: "▥",
-    perfis: ["admin"],
-  },
-  {
-    title: "Motoristas",
-    subtitle: "Transportes e quilómetros",
-    path: "/relatoriosmotorista",
-    icon: "▣",
-    perfis: ["admin"],
-  },
-  {
-    title: "Dias trabalhados",
-    subtitle: "Dias e Double Journeys",
-    path: "/relatorios/dias-trabalhados",
-    icon: "✓",
-    perfis: ["admin"],
-  },
-  {
-    title: "Utilizadores",
-    subtitle: "Perfis e acessos",
-    path: "/usuarios",
-    icon: "♙",
-    perfis: ["admin"],
-  },
-  {
-    title: "Clientes",
-    subtitle: "Cadastro de clientes",
-    path: "/clientes",
-    icon: "⊙",
-    perfis: ["admin"],
-  },
-  {
-    title: "Obras",
-    subtitle: "Cadastro e organização",
-    path: "/obras",
-    icon: "⌂",
-    perfis: ["admin"],
-  },
-  {
-    title: "Cartões",
-    subtitle: "Cartões, veículos e condutores",
-    path: "/users/controle-cartoes",
-    icon: "▬",
-    perfis: ["admin"],
-  },
-  {
-    title: "Máquinas",
-    subtitle: "Catálogo de equipamentos",
-    path: "/maquinas",
-    icon: "⚙",
-    perfis: ["admin"],
-  },
-  {
-    title: "Alterar palavra-passe",
-    subtitle: "Segurança da conta",
-    path: "/change-password",
-    icon: "◆",
-    perfis: ["admin", "operador", "motorista"],
-  },
-];
+import { isFaceTestApp } from "../utils/moduleEnvironment";
+import { modules, primaryModules } from "../native/modules";
+import { allowed } from "../native/policy";
 
 export default function HomeScreen({ navigation }: any) {
   const [faceAvailable, setFaceAvailable] = useState(false);
   useEffect(() => {
     let alive = true;
-    if (process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === 'true') {
-      faceAttendanceApi.capabilities().then(c => { if (alive) setFaceAvailable(c.enabled); }).catch(() => { if (alive) setFaceAvailable(false); });
+    if (process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === "true") {
+      faceAttendanceApi
+        .capabilities()
+        .then((c) => {
+          if (alive) setFaceAvailable(c.enabled);
+        })
+        .catch(() => {
+          if (alive) setFaceAvailable(false);
+        });
     }
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, []);
   const { user, signOut } = useAuth();
 
   const perfil = user?.perfil?.nome?.trim().toLocaleLowerCase("pt") || "";
-  const visibleModules = MODULES.filter((item) => item.perfis.includes(perfil) && moduleTarget(item.path) !== null);
+  const visibleModules = modules.filter(
+    (item) =>
+      primaryModules.includes(item.key) && allowed(user, item.permission),
+  );
   const isAdmin = perfil === "admin";
 
   return (
@@ -110,7 +51,9 @@ export default function HomeScreen({ navigation }: any) {
         <Image source={require("../../assets/icon.png")} style={styles.logo} />
         <View style={styles.brand}>
           <Text style={styles.brandTitle}>Unidal</Text>
-          <Text style={styles.brandSubtitle}>{isFaceTestApp() ? "Ambiente de testes" : "Plataforma operacional"}</Text>
+          <Text style={styles.brandSubtitle}>
+            {isFaceTestApp() ? "Ambiente de testes" : "Plataforma operacional"}
+          </Text>
         </View>
         <TouchableOpacity style={styles.logoutButton} onPress={signOut}>
           <Text style={styles.logoutText}>Sair</Text>
@@ -125,7 +68,9 @@ export default function HomeScreen({ navigation }: any) {
         <View style={styles.welcomeCard}>
           <View style={styles.welcomeAccent} />
           <View style={styles.welcomeContent}>
-            <Text style={styles.welcomeTitle}>Olá, {user?.name || "Utilizador"}</Text>
+            <Text style={styles.welcomeTitle}>
+              Olá, {user?.name || "Utilizador"}
+            </Text>
             <Text style={styles.welcomeMeta}>
               {user?.perfil?.nome || "Sem perfil"} · {user?.email || ""}
             </Text>
@@ -136,30 +81,47 @@ export default function HomeScreen({ navigation }: any) {
 
         {visibleModules.map((item) => (
           <TouchableOpacity
-            key={item.path}
+            key={item.key}
             activeOpacity={0.75}
             style={styles.moduleCard}
             onPress={() => {
-              const target = moduleTarget(item.path);
-              if (target) navigation.navigate(target.screen, { title: item.title, ...target.params });
+              navigation.navigate("NativeModule", {
+                moduleKey: item.key,
+                title: item.title,
+              });
             }}
           >
             <View style={styles.iconBox}>
-              <Text style={styles.iconText}>{item.icon}</Text>
+              <Text style={styles.iconText}>
+                {item.key === "work" ? "◷" : "›"}
+              </Text>
             </View>
             <View style={styles.moduleText}>
               <Text style={styles.moduleTitle}>{item.title}</Text>
-              <Text style={styles.moduleSubtitle}>{item.subtitle}</Text>
+              <Text style={styles.moduleSubtitle}>
+                {item.key === "work"
+                  ? "Apontamentos, equipa e produção"
+                  : "Consultar e gerir"}
+              </Text>
             </View>
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>
         ))}
 
         {["admin", "operador"].includes(perfil) && faceAvailable && (
-          <TouchableOpacity style={styles.moduleCard} onPress={() => navigation.navigate("FaceAttendance")}>
-            <View style={styles.faceIconBox}><Text style={styles.iconText}>✓</Text></View>
-            <View style={styles.moduleText}><Text style={styles.moduleTitle}>Diárias da equipa</Text>
-              <Text style={styles.moduleSubtitle}>Capturas por obra e confirmação em conjunto</Text></View>
+          <TouchableOpacity
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate("FaceAttendance")}
+          >
+            <View style={styles.faceIconBox}>
+              <Text style={styles.iconText}>✓</Text>
+            </View>
+            <View style={styles.moduleText}>
+              <Text style={styles.moduleTitle}>Diárias da equipa</Text>
+              <Text style={styles.moduleSubtitle}>
+                Capturas por obra e confirmação em conjunto
+              </Text>
+            </View>
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>
         )}
@@ -174,18 +136,27 @@ export default function HomeScreen({ navigation }: any) {
             </View>
             <View style={styles.moduleText}>
               <Text style={styles.moduleTitle}>Cadastro facial</Text>
-              <Text style={styles.moduleSubtitle}>Biometria dos colaboradores</Text>
+              <Text style={styles.moduleSubtitle}>
+                Biometria dos colaboradores
+              </Text>
             </View>
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>
         )}
         {isAdmin && faceAvailable && (
-          <TouchableOpacity activeOpacity={0.75} style={styles.moduleCard}
-            onPress={() => navigation.navigate("FaceVerification")}>
-            <View style={styles.faceIconBox}><Text style={styles.iconText}>◎</Text></View>
+          <TouchableOpacity
+            activeOpacity={0.75}
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate("FaceVerification")}
+          >
+            <View style={styles.faceIconBox}>
+              <Text style={styles.iconText}>◎</Text>
+            </View>
             <View style={styles.moduleText}>
               <Text style={styles.moduleTitle}>Verificar rosto</Text>
-              <Text style={styles.moduleSubtitle}>Comparar selfie com um funcionário</Text>
+              <Text style={styles.moduleSubtitle}>
+                Comparar selfie com um funcionário
+              </Text>
             </View>
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>
