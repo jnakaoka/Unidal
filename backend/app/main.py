@@ -122,3 +122,6 @@ app.include_router(face_attendance_router, prefix="/face-attendance", tags=["Di√
 
 from app.routes.video_formacao import router as video_formacao_router
 app.include_router(video_formacao_router)
+
+from app.routes.ferias import router as ferias_router
+app.include_router(ferias_router)

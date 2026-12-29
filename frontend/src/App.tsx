@@ -1,3 +1,4 @@
+import CalendarioFerias from "./pages/CalendarioFerias";
 //app.tsx
 import React from "react";
 import { Routes, Route } from "react-router-dom";
@@ -59,6 +60,7 @@ const App: React.FC = () => {
         <Route path="controle-cartoes" element={<PrivateRoute allowedProfiles={["admin"]}><ControleCartoes /></PrivateRoute>}/>
         <Route path="maquinas" element={<PrivateRoute allowedProfiles={["admin"]}><Maquinas /></PrivateRoute>}/>
         <Route path="ocorrencias" element={<PrivateRoute allowedProfiles={["admin", "operador"]}><Ocorrencias /></PrivateRoute>}/>
+        <Route path="ferias" element={<CalendarioFerias />} />
         <Route path="estaleiro" element={<PrivateRoute allowedProfiles={["admin", "operador"]}><Estaleiro /></PrivateRoute>}/>
       </Route>
 

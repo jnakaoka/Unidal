@@ -25,3 +25,5 @@ from .face_attendance import FaceAttendanceSite, FaceAttendanceSession, FaceAtte
 from .face_attendance import FaceAttendanceIntegration
 
 from .video_formacao import VideoFormacao
+
+from .ferias import Ferias
