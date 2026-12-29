@@ -14,15 +14,18 @@ from app.services import face_attendance as service
 from app.services.face_engine import FaceEngine, get_face_engine
 from app.routes.face_profile import require_face_feature_enabled, _read_face_image, _run_face_engine
 
+from app.services import face_rollout as rollout
+
 router = APIRouter()
 
 
 def require_attendance_actor(actor: User = Depends(get_current_user)):
     require_face_feature_enabled()
-    if os.getenv('FACE_ATTENDANCE_ENABLED', '').lower() not in {'1', 'true', 'yes'}:
+    if not rollout.attendance_enabled():
         raise HTTPException(503, 'Marcações faciais experimentais desativadas.')
     if not actor.is_active or not actor.perfil or not actor.perfil.is_active or actor.perfil.nome.strip().lower() not in {'admin', 'operador'}:
         raise HTTPException(403, 'Acesso reservado aos responsáveis autorizados.')
+    rollout.require_actor(actor)
     return actor
 
 
@@ -31,27 +34,30 @@ def sites(db: Session = Depends(get_db), actor: User = Depends(require_attendanc
     rows = db.query(FaceAttendanceSite, Obra).join(Obra, Obra.id == FaceAttendanceSite.obra_id).order_by(Obra.nome).all()
     return [dict(obra_id=s.obra_id, name=o.nome, latitude=s.latitude, longitude=s.longitude,
                  radius_m=s.radius_m, max_accuracy_m=s.max_accuracy_m, leader_ids=s.leader_ids)
-            for s, o in rows if service.admin(actor) or actor.id in s.leader_ids]
+            for s, o in rows if rollout.site_allowed(s.obra_id) and (service.admin(actor) or actor.id in s.leader_ids)]
 
 
 @router.get('/configuration')
 def configuration(db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
     if not service.admin(actor):
         raise HTTPException(403, 'Apenas administradores configuram as obras.')
-    return dict(obras=[dict(id=o.id, name=o.nome) for o in db.query(Obra).order_by(Obra.nome).all()],
+    return dict(obras=[dict(id=o.id, name=o.nome) for o in db.query(Obra).order_by(Obra.nome).all() if rollout.site_allowed(o.id)],
                 leaders=[dict(id=u.id, name=u.name, empresa=u.empresa) for u in db.query(User).filter(User.is_active.is_(True)).all()
-                         if u.perfil and u.perfil.is_active and u.perfil.nome.strip().lower() in {'admin', 'operador'}])
+                         if rollout.actor_allowed(u.id) and u.perfil and u.perfil.is_active and u.perfil.nome.strip().lower() in {'admin', 'operador'}])
 
 
 @router.put('/sites/{obra_id}')
 def configure_site(obra_id: int, payload: SiteConfig, db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
     if not service.admin(actor):
         raise HTTPException(403, 'Apenas administradores configuram as obras.')
+    rollout.require_site(obra_id)
     if not db.get(Obra, obra_id):
         raise HTTPException(404, 'Obra não encontrada.')
     if payload.max_accuracy_m >= payload.radius_m:
         raise HTTPException(422, 'A precisão máxima deve ser menor que o raio da obra.')
     for user_id in set(payload.leader_ids):
+        if not rollout.actor_allowed(user_id):
+            raise HTTPException(422, 'Responsável fora do piloto facial.')
         user = db.get(User, user_id)
         if not user or not user.is_active or not user.perfil or not user.perfil.is_active or user.perfil.nome.strip().lower() not in {'admin', 'operador'}:
             raise HTTPException(422, 'Responsável inválido ou inativo.')
@@ -80,7 +86,7 @@ def sessions(db: Session = Depends(get_db), actor: User = Depends(require_attend
     rows = db.query(FaceAttendanceSession).filter_by(leader_id=actor.id, status='open', kind='diaria').filter(
         FaceAttendanceSession.expires_at > service.now()).order_by(FaceAttendanceSession.started_at.desc()).all()
     return [service.snapshot(db, r) for r in rows
-            if service.admin(actor) or actor.id in (db.get(FaceAttendanceSite, r.obra_id).leader_ids)]
+            if rollout.site_allowed(r.obra_id) and (service.admin(actor) or actor.id in (db.get(FaceAttendanceSite, r.obra_id).leader_ids))]
 
 
 @router.get('/history')
@@ -88,7 +94,7 @@ def history(db: Session = Depends(get_db), actor: User = Depends(require_attenda
     rows = db.query(FaceAttendanceSession).filter_by(leader_id=actor.id, status='completed', kind='diaria').order_by(
         FaceAttendanceSession.completed_at.desc()).limit(20).all()
     return [service.snapshot(db, r) for r in rows
-            if service.admin(actor) or actor.id in db.get(FaceAttendanceSite, r.obra_id).leader_ids]
+            if rollout.site_allowed(r.obra_id) and (service.admin(actor) or actor.id in db.get(FaceAttendanceSite, r.obra_id).leader_ids)]
 
 
 @router.post('/sessions')
@@ -166,6 +172,8 @@ from app.services import cliente as cliente_service, obra as obra_service
 
 
 def require_catalog_admin(actor: User = Depends(require_attendance_actor)):
+    if not rollout.laboratory():
+        raise HTTPException(403, 'Cadastros experimentais disponíveis apenas no laboratório. Use os cadastros existentes do sistema.')
     if not service.admin(actor):
         raise HTTPException(403, 'Apenas administradores gerem clientes e obras.')
     return actor
@@ -206,3 +214,13 @@ def prepare_apontamento(session_id: UUID, db: Session = Depends(get_db), actor: 
 @router.post('/sessions/{session_id}/apontamento')
 def create_apontamento(session_id: UUID, payload: ApontamentoCreate, db: Session = Depends(get_db), actor: User = Depends(require_attendance_actor)):
     return apontamento_service.create(db, session_id, actor, payload)
+
+
+@router.get('/capabilities')
+def capabilities(actor: User = Depends(get_current_user)):
+    allowed = bool(actor.is_active and actor.perfil and actor.perfil.is_active and
+                   actor.perfil.nome.strip().lower() in {'admin', 'operador'} and rollout.actor_allowed(actor.id))
+    return {'enabled': allowed and rollout.attendance_enabled(),
+            'integration_enabled': allowed and rollout.integration_enabled(),
+            'mode': 'laboratory' if rollout.laboratory() else 'pilot',
+            'site_ids': sorted(rollout.ids('FACE_PILOT_SITE_IDS')) if allowed and rollout.attendance_enabled() and not rollout.laboratory() else []}

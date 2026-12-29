@@ -125,7 +125,7 @@ export default function ApontamentoReviewScreen({ route }: any) {
       <TextInput value={values.observacao || ''} editable={!readonly} placeholder="Observações (opcional)" multiline maxLength={5000} style={styles.input} onChangeText={v => setValues({ ...values, observacao: v })} />
       {!recordId && button('Rever e criar apontamento', confirm, draft.conflicts.length > 0)}
     </>}
-    {button('Atualizar revisão', () => { if (lock.current) return; setBusy(true); load().catch(e => setError(attendanceError(e))).finally(() => { if (alive.current) setBusy(false); }); })}
+    {button('Recarregar dados', () => { if (lock.current) return; setBusy(true); load().catch(e => setError(attendanceError(e))).finally(() => { if (alive.current) setBusy(false); }); })}
   </ScrollView></SafeAreaView>;
 }
 const styles = StyleSheet.create({ container: { flex: 1, backgroundColor: '#f5f6f8' }, content: { padding: 18, gap: 12, paddingBottom: 36 }, title: { fontSize: 26, fontWeight: '700' }, heading: { fontSize: 18, fontWeight: '700' }, card: { padding: 14, gap: 8, backgroundColor: '#fff', borderRadius: 10, borderWidth: 1, borderColor: '#d1d5db' }, option: { padding: 14, backgroundColor: '#fff', borderRadius: 8, borderWidth: 1, borderColor: '#9ca3af' }, input: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: '#9ca3af' }, button: { padding: 16, backgroundColor: '#2563eb', borderRadius: 10 }, buttonText: { color: '#fff', textAlign: 'center', fontWeight: '700', fontSize: 16 }, error: { color: '#991b1b' }, success: { color: '#166534', fontWeight: '700' }, disabled: { opacity: .5 } });

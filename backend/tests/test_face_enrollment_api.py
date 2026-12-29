@@ -33,10 +33,11 @@ class CaptureEngine(FaceEngine):
 
 @pytest.fixture
 def enrollment_api(monkeypatch):
+    monkeypatch.setenv('DB_NAME', 'unidal_face_mobile')
     monkeypatch.setenv("FACE_BIOMETRICS_ENABLED", "true")
     app = FastAPI()
     app.include_router(face_profile.router, prefix="/biometrics")
-    actor = SimpleNamespace(id=7, perfil=SimpleNamespace(nome="admin"))
+    actor = SimpleNamespace(id=7, is_active=True, perfil=SimpleNamespace(nome="admin", is_active=True))
     engine = CaptureEngine()
     saved = []
 

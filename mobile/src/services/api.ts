@@ -1,3 +1,4 @@
+import { requireFaceApi } from '../utils/faceEnvironment';
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axios";
 import * as SecureStore from "expo-secure-store";
 
@@ -245,24 +246,6 @@ export const registrosHorasApi = {
   },
 };
 
-function requireFaceTestApi() {
-  if (process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED !== "true") {
-    throw new Error("Biometria experimental desativada neste APK.");
-  }
-  const configuredUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
-  if (!configuredUrl) {
-    throw new Error("Configure EXPO_PUBLIC_API_BASE_URL para a API de testes antes do cadastro facial.");
-  }
-  let hostname: string;
-  try {
-    hostname = new URL(configuredUrl).hostname.toLowerCase();
-  } catch {
-    throw new Error("EXPO_PUBLIC_API_BASE_URL deve ser uma URL válida da API de testes.");
-  }
-  if (hostname === "api.unidal.pt") {
-    throw new Error("O cadastro facial está bloqueado na API de produção.");
-  }
-}
 
 export type FaceVerificationResult = {
   user_id: number;
@@ -278,7 +261,7 @@ export type FaceVerificationResult = {
 
 export const biometricsApi = {
   async checkCapture(uri: string) {
-    requireFaceTestApi();
+    requireFaceApi();
     const formData = new FormData();
     formData.append("image", {
       uri,
@@ -292,7 +275,7 @@ export const biometricsApi = {
     return res.data as { valid: boolean; message: string; request_id?: string; processing_ms?: number };
   },
   async enroll(userId: number, photoUri: string) {
-    requireFaceTestApi();
+    requireFaceApi();
     const formData = new FormData();
 
     formData.append("images", {
@@ -316,7 +299,7 @@ export const biometricsApi = {
   },
 
   async verify(userId: number, photoUri: string, signal?: AbortSignal) {
-    requireFaceTestApi();
+    requireFaceApi();
     const formData = new FormData();
     formData.append("image", { uri: photoUri, name: "verification.jpg", type: "image/jpeg" } as any);
     const res = await api.post(`/biometrics/users/${userId}/verify`, formData, {
@@ -328,12 +311,12 @@ export const biometricsApi = {
   },
 
   async status(userId: number) {
-    requireFaceTestApi();
+    requireFaceApi();
     const res = await api.get(`/biometrics/users/${userId}/status`);
     return res.data;
   },
   async revoke(userId: number) {
-    requireFaceTestApi();
+    requireFaceApi();
     const res = await api.delete(`/biometrics/users/${userId}`);
     return res.data;
   },

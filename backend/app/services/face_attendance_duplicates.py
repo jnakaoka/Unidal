@@ -1,5 +1,5 @@
 """Proteções adicionais do ensaio de integração; o comportamento de produção não muda."""
-import os
+from app.services import face_rollout as rollout
 from fastapi import HTTPException
 from app.models.obra import Obra
 from app.models.registro_hora import RegistroHora, RegistroHoraEquipa
@@ -8,7 +8,7 @@ from app.models.user import User
 
 
 def enabled():
-    return os.getenv('FACE_ATTENDANCE_INTEGRATION_ENABLED', '').lower() in {'1', 'true', 'yes'} and os.getenv('DB_NAME') == 'unidal_face_mobile'
+    return rollout.protections_enabled()
 
 
 def lock_obras(db, *ids):
@@ -50,7 +50,9 @@ def validate_record(db, obra_id, work_date, users, exclude_id=None, source_sessi
     if not enabled():
         return
     lock_obras(db, obra_id)
-    fail_conflict(db, legacy_conflicts(db, obra_id, work_date, users, exclude_id),
+    scoped_users = users if rollout.laboratory() else users & rollout.ids('FACE_PILOT_EMPLOYEE_IDS')
+    scoped_users = scoped_users if rollout.site_allowed(obra_id) else set()
+    fail_conflict(db, legacy_conflicts(db, obra_id, work_date, scoped_users, exclude_id),
                   'já tem apontamento nesta obra e data. Reveja o registo existente; não foi gravado outro.')
     query = db.query(FaceAttendanceMark.user_id).filter(
         FaceAttendanceMark.obra_id == obra_id, FaceAttendanceMark.work_date == work_date,

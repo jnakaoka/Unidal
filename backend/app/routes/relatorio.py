@@ -4,6 +4,7 @@ from app.database import get_db
 from app.models import RegistroHora, User, Projeto
 from app.schemas.relatorio import (
     DiasTrabalhadosOut,
+    ObraDiaTrabalhadoOut,
     DoubleJourneyOut,
     IntemperieOut,
     RegistroHoraOut,
@@ -38,6 +39,7 @@ def relatorio_dias_trabalhados(
         db.query(RegistroHora)
         .options(
             joinedload(RegistroHora.obra),
+            joinedload(RegistroHora.user),
             joinedload(RegistroHora.equipa),
         )
         .filter(
@@ -56,6 +58,15 @@ def relatorio_dias_trabalhados(
             registros.append(registro)
 
     datas_trabalhadas = sorted({registro.data for registro in registros})
+    obras_por_dia = [
+        ObraDiaTrabalhadoOut(
+            registro_id=registro.id,
+            data=registro.data,
+            obra=registro.obra.nome if registro.obra else "Obra não informada",
+            chefe_equipa=registro.user.name if registro.user else "Chefe não identificado",
+        )
+        for registro in sorted(registros, key=lambda r: (r.data, r.id))
+    ]
     por_data: dict[date, dict] = {}
     for registro in registros:
         membro = next(
@@ -76,22 +87,25 @@ def relatorio_dias_trabalhados(
             {
                 "double_journey": False,
                 "intemperie": False,
-                "obras": set(),
+                "obras_double_journey": set(),
+                "obras_intemperie": set(),
             },
         )
         grupo["double_journey"] = grupo["double_journey"] or double_journey
         grupo["intemperie"] = grupo["intemperie"] or intemperie
-        grupo["obras"].add(
-            registro.obra.nome if registro.obra else "Obra não informada"
-        )
+        obra_nome = registro.obra.nome if registro.obra else "Obra não informada"
+        if double_journey:
+            grupo["obras_double_journey"].add(obra_nome)
+        if intemperie:
+            grupo["obras_intemperie"].add(obra_nome)
 
     double_journeys = [
-        DoubleJourneyOut(data=data_registro, obras=sorted(info["obras"]))
+        DoubleJourneyOut(data=data_registro, obras=sorted(info["obras_double_journey"]))
         for data_registro, info in sorted(por_data.items())
-        if info["double_journey"] and len(info["obras"]) > 1
+        if info["double_journey"]
     ]
     intemperies = [
-        IntemperieOut(data=data_registro, obras=sorted(info["obras"]))
+        IntemperieOut(data=data_registro, obras=sorted(info["obras_intemperie"]))
         for data_registro, info in sorted(por_data.items())
         if info["intemperie"]
     ]
@@ -104,6 +118,7 @@ def relatorio_dias_trabalhados(
         data_fim=data_fim,
         total_dias=len(datas_trabalhadas),
         datas_trabalhadas=datas_trabalhadas,
+        obras_por_dia=obras_por_dia,
         total_double_journeys=len(double_journeys),
         double_journeys=double_journeys,
         total_intemperies=len(intemperies),

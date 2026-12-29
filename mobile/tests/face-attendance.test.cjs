@@ -9,7 +9,7 @@ function load(env = {}) {
   const calls = [];
   const api = Object.fromEntries(['get', 'post', 'put', 'delete'].map(method => [method, async (...args) => { calls.push({ method, args }); return { data: {} }; }]));
   const ctx = { exports: {}, URL, process: { env: { EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED: 'true', EXPO_PUBLIC_API_BASE_URL: 'http://10.78.156.75:8001', ...env } },
-    require: name => { assert.equal(name, './api'); return { api }; },
+    require: name => { if (name === '../utils/faceEnvironment') { const c={exports:{}, URL, process:ctx.process}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/utils/faceEnvironment.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,c);return c.exports; } assert.equal(name, './api'); return { api }; },
     FormData: class { fields = []; append(k, v) { this.fields.push([k, v]); } } };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/services/faceAttendance.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, ctx);
   return { ...ctx.exports, calls };

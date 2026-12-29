@@ -39,6 +39,7 @@ class VerificationEngine(FaceEngine):
 
 @pytest.fixture
 def verification(monkeypatch):
+    monkeypatch.setenv('DB_NAME', 'unidal_face_mobile')
     monkeypatch.setenv('FACE_BIOMETRICS_ENABLED', 'true')
     monkeypatch.setenv('FACE_EMBEDDING_KEY', Fernet.generate_key().decode())
     monkeypatch.delenv('FACE_VERIFICATION_THRESHOLD', raising=False)
@@ -54,7 +55,7 @@ def verification(monkeypatch):
     db.add(profile)
     db.commit()
     target_id = target.id
-    actor = SimpleNamespace(id=99, perfil=SimpleNamespace(nome='admin'))
+    actor = SimpleNamespace(id=99, is_active=True, perfil=SimpleNamespace(nome='admin', is_active=True))
     face_engine = VerificationEngine()
     app = FastAPI()
     app.include_router(route.router, prefix='/biometrics')

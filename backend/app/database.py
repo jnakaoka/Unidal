@@ -1,3 +1,4 @@
+import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.declarative import declarative_base
@@ -7,9 +8,9 @@ from typing import Generator
 
 # DATABASE_URL = "mysql+mysqlconnector://unidal:admin_135@unidal_db/unidal"
 
-print("URL de conexão com banco de dados:", settings.DATABASE_URL_SAFE)
+# A URL e os parâmetros SQL não são emitidos no arranque.
 
-engine = create_engine(settings.DATABASE_URL, echo=True)
+engine = create_engine(settings.DATABASE_URL, echo=os.getenv("DB_SQL_ECHO", "false").lower() == "true", pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()

@@ -1,6 +1,6 @@
 /** As sessões da API local nunca são partilhadas com a plataforma web de produção. */
 export function isFaceTestApp() {
-  return process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === 'true';
+  return process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === 'true' && process.env.EXPO_PUBLIC_FACE_PILOT_ENABLED !== 'true';
 }
 
 export function canUseProductionWeb() {

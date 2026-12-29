@@ -11,15 +11,15 @@ from app.models.obra import Obra
 from app.models.cliente import Cliente
 from app.models.user import User
 from app.schemas.registro_hora import RegistroHoraCreate
-from app.services import face_attendance as attendance
+from app.services import face_attendance as attendance, face_rollout as rollout
 from app.services import face_attendance_duplicates as duplicates
 
 FIELDS = ('metros_quadrados', 'preparacao', 'bruto', 'colagem', 'acabamento', 'serragem', 'coli', 'optipav', 'double_journey_lider', 'observacao', 'intervencao_maquinas', 'intervencao_maquinas_opcoes')
 
 
 def require_integration():
-    if not duplicates.enabled():
-        raise HTTPException(503, 'Integração ativável apenas na base facial de testes.')
+    if not rollout.integration_enabled():
+        raise HTTPException(503, 'Integração facial desativada ou piloto não configurado.')
 
 
 def project(db):
@@ -95,6 +95,7 @@ def create(db, session_id, actor, payload):
     if not expected or set(incoming) != expected or len(set(incoming)) != len(incoming):
         raise HTTPException(409, 'A equipa deve corresponder exatamente aos funcionários com diária confirmada nesta sessão.')
     for user_id in sorted(expected):
+        rollout.require_person(user_id)
         person = db.query(User).filter_by(id=user_id).with_for_update().populate_existing().first()
         if not person or not person.is_active:
             raise HTTPException(409, 'Há um funcionário inativo na equipa. Reveja a sessão antes de integrar.')

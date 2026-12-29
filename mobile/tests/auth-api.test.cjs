@@ -41,6 +41,7 @@ function loadApi(handler, initialTokens = {}, env = {}) {
     },
     process: { env: { EXPO_PUBLIC_API_BASE_URL: 'https://test.invalid', ...env } },
     require(name) {
+      if (name === '../utils/faceEnvironment') { const c = { exports: {}, URL, process: context.process }; vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/utils/faceEnvironment.ts'), 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,c); return c.exports; }
       if (name === 'axios') return http;
       if (name === 'expo-secure-store') return secureStore;
       throw new Error(`Unexpected import: ${name}`);

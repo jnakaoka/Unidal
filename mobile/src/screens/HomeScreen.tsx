@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { faceAttendanceApi } from "../services/faceAttendance";
 import { Image, SafeAreaView, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from "react-native";
 import { AppText as Text } from "../components/AppTypography";
 import { useAuth } from "../contexts/AuthContext";
@@ -87,6 +88,14 @@ const MODULES: ModuleItem[] = [
 ];
 
 export default function HomeScreen({ navigation }: any) {
+  const [faceAvailable, setFaceAvailable] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === 'true') {
+      faceAttendanceApi.capabilities().then(c => { if (alive) setFaceAvailable(c.enabled); }).catch(() => { if (alive) setFaceAvailable(false); });
+    }
+    return () => { alive = false; };
+  }, []);
   const { user, signOut } = useAuth();
 
   const perfil = user?.perfil?.nome?.trim().toLocaleLowerCase("pt") || "";
@@ -146,7 +155,7 @@ export default function HomeScreen({ navigation }: any) {
           </TouchableOpacity>
         ))}
 
-        {["admin", "operador"].includes(perfil) && process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === "true" && (
+        {["admin", "operador"].includes(perfil) && faceAvailable && (
           <TouchableOpacity style={styles.moduleCard} onPress={() => navigation.navigate("FaceAttendance")}>
             <View style={styles.faceIconBox}><Text style={styles.iconText}>✓</Text></View>
             <View style={styles.moduleText}><Text style={styles.moduleTitle}>Diárias da equipa</Text>
@@ -154,7 +163,7 @@ export default function HomeScreen({ navigation }: any) {
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>
         )}
-        {isAdmin && (
+        {isAdmin && faceAvailable && (
           <TouchableOpacity
             activeOpacity={0.75}
             style={styles.moduleCard}
@@ -170,7 +179,7 @@ export default function HomeScreen({ navigation }: any) {
             <Text style={styles.chevron}>›</Text>
           </TouchableOpacity>
         )}
-        {isAdmin && process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === "true" && (
+        {isAdmin && faceAvailable && (
           <TouchableOpacity activeOpacity={0.75} style={styles.moduleCard}
             onPress={() => navigation.navigate("FaceVerification")}>
             <View style={styles.faceIconBox}><Text style={styles.iconText}>◎</Text></View>

@@ -1,0 +1,23 @@
+# Overlay preparado para publicação futura. Não aplicar ao laboratório facial.
+# Não cria/recria base de dados nem frontend. Migrações são uma etapa explícita.
+services:
+  api:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    environment:
+      FACE_DEPLOYMENT_MODE: pilot
+      FACE_SCHEMA_READY: ${FACE_SCHEMA_READY:-false}
+      FACE_PILOT_APPROVED: ${FACE_PILOT_APPROVED:-false}
+      FACE_BIOMETRICS_ENABLED: ${FACE_BIOMETRICS_ENABLED:-false}
+      FACE_ATTENDANCE_ENABLED: ${FACE_ATTENDANCE_ENABLED:-false}
+      FACE_ATTENDANCE_INTEGRATION_ENABLED: ${FACE_ATTENDANCE_INTEGRATION_ENABLED:-false}
+      FACE_PILOT_SITE_IDS: ${FACE_PILOT_SITE_IDS:-}
+      FACE_PILOT_ACTOR_IDS: ${FACE_PILOT_ACTOR_IDS:-}
+      FACE_PILOT_EMPLOYEE_IDS: ${FACE_PILOT_EMPLOYEE_IDS:-}
+      FACE_ATTENDANCE_PROJETO_ID: ${FACE_ATTENDANCE_PROJETO_ID:-1}
+      FACE_ATTENDANCE_TIMEZONE: ${FACE_ATTENDANCE_TIMEZONE:-Europe/Lisbon}
+      FACE_EMBEDDING_KEY: ${FACE_EMBEDDING_KEY:-}
+      FACE_YUNET_MODEL: /face-models/yunet.onnx
+      FACE_SFACE_MODEL: /face-models/sface.onnx
+      DB_SQL_ECHO: "false"
+    volumes:
+      - ./face-models:/face-models:ro

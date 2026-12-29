@@ -1,3 +1,4 @@
+import { requireFaceApi as guard } from '../utils/faceEnvironment';
 import { api } from './api';
 
 export type Employee = { id: number; name: string; empresa: string };
@@ -11,12 +12,7 @@ export type ApontamentoValues = { metros_quadrados: string; preparacao: boolean;
 export type ApontamentoDraft = { session_id: string; work_date: string; obra_id: number; obra_name: string; cliente_id: number; cliente_name: string; leader_name: string; projeto_name: string; apontamento_id: number | null; equipa: { user_id: number; name: string; empresa: string; intemperie: boolean; double_journey: boolean }[]; values: ApontamentoValues; conflicts: { user_id: number; name: string; registro_ids: number[] }[] };
 export type LocationFix = { latitude: number; longitude: number; accuracy_m: number; timestamp: string; mocked: boolean };
 
-function guard() {
-  const url = process.env.EXPO_PUBLIC_API_BASE_URL;
-  if (process.env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED !== 'true' || !url) throw new Error('Configure a API de testes para confirmar diárias.');
-  const hostname = new URL(url).hostname.toLowerCase();
-  if (hostname === 'api.unidal.pt') throw new Error('Marcações experimentais bloqueadas na API de produção.');
-}
+
 async function get<T>(path: string, params?: object, signal?: AbortSignal): Promise<T> {
   guard();
   return (await api.get('/face-attendance' + path, { params, signal })).data;
@@ -26,6 +22,7 @@ async function post<T>(path: string, data?: object): Promise<T> {
   return (await api.post('/face-attendance' + path, data, { timeout: 60000 })).data;
 }
 export const faceAttendanceApi = {
+  capabilities: () => get<{ enabled: boolean; integration_enabled: boolean; mode: string }>('/capabilities'),
   prepareApontamento: (id: string) => get<ApontamentoDraft>('/sessions/' + id + '/apontamento'),
   createApontamento: (id: string, data: ApontamentoValues & { equipa: { user_id: number; intemperie: boolean; double_journey: boolean }[] }) => post<{ apontamento_id: number; already_created: boolean }>('/sessions/' + id + '/apontamento', data),
   sites: () => get<Site[]>('/sites'),

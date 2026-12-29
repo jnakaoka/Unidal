@@ -28,6 +28,8 @@ from app.services.face_engine import (
 )
 
 
+from app.services import face_rollout as rollout
+
 router = APIRouter()
 logger = logging.getLogger("uvicorn.error.face")
 
@@ -39,7 +41,7 @@ MAX_ENROLLMENT_IMAGES = 5
 
 def require_face_feature_enabled():
     """Desativada por defeito, incluindo em produção."""
-    if os.getenv("FACE_BIOMETRICS_ENABLED", "").lower() not in {"1", "true", "yes"}:
+    if not rollout.biometrics_enabled():
         raise HTTPException(status_code=503, detail="Biometria facial experimental desativada.")
 
 
@@ -91,6 +93,8 @@ def face_profile_status(
     current_user: User = Depends(require_role("admin")),
 ):
     require_face_feature_enabled()
+    rollout.require_actor(current_user)
+    rollout.require_person(user_id)
     return face_profile_service.get_status(db, user_id)
 
 
@@ -102,6 +106,7 @@ async def check_face_capture(
 ):
     """Validação prévia de uma fotografia; não grava biometria nem imagem."""
     require_face_feature_enabled()
+    rollout.require_actor(current_user)
     image_bytes = await _read_face_image(image)
     _, request_id, duration_ms = await _run_face_engine("capture_check", face_engine.extract_embedding, image_bytes)
     return {"valid": True, "message": "Rosto detetado e captura aceite.",
@@ -117,6 +122,8 @@ async def enroll_face_profile(
     face_engine: FaceEngine = Depends(get_face_engine),
 ):
     require_face_feature_enabled()
+    rollout.require_actor(current_user)
+    rollout.require_person(user_id)
     if not MIN_ENROLLMENT_IMAGES <= len(images) <= MAX_ENROLLMENT_IMAGES:
         raise HTTPException(
             status_code=422,
@@ -147,6 +154,8 @@ async def verify_face_profile(
     face_engine: FaceEngine = Depends(get_face_engine),
 ):
     require_face_feature_enabled()
+    rollout.require_actor(current_user)
+    rollout.require_person(user_id)
     image_bytes = await _read_face_image(image)
     embedding, request_id, duration_ms = await _run_face_engine("verify", face_engine.extract_embedding, image_bytes)
     try:
@@ -170,6 +179,8 @@ def revoke_face_profile(
     current_user: User = Depends(require_role("admin")),
 ):
     require_face_feature_enabled()
+    rollout.require_actor(current_user)
+    rollout.require_person(user_id)
     return face_profile_service.revoke(db, user_id)
 
 
@@ -182,12 +193,15 @@ def enrollment_people(
 ):
     """Pesquisa o cadastro existente; não cria pessoas e não procura rostos por imagem."""
     require_face_feature_enabled()
+    rollout.require_actor(actor)
     if not actor.is_active or not actor.perfil or not actor.perfil.is_active or actor.perfil.nome.strip().lower() != "admin":
         raise HTTPException(403, "Apenas administradores ativos podem consultar o cadastro facial por nome.")
     enrolled = and_(FaceProfile.embedding.isnot(None), func.length(FaceProfile.embedding) > 0,
                     FaceProfile.is_active.is_(True), FaceProfile.revoked_at.is_(None))
     query = db.query(User.id, User.name, User.empresa, enrolled.label("is_enrolled")).outerjoin(
         FaceProfile, FaceProfile.user_id == User.id).filter(User.is_active.is_(True))
+    if not rollout.laboratory():
+        query = query.filter(User.id.in_(rollout.ids('FACE_PILOT_EMPLOYEE_IDS')))
     if enrolled_only:
         query = query.filter(enrolled)
     needle = normalizar_texto_busca(q)

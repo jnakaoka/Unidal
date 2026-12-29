@@ -11,7 +11,7 @@ from app.models.face_attendance import FaceAttendanceSite, FaceAttendanceSession
 from app.models.face_profile import FaceProfile
 from app.models.obra import Obra
 from app.models.user import User
-from app.services import face_profile
+from app.services import face_profile, face_rollout as rollout
 from app.utils.text import normalizar_texto_busca
 
 
@@ -52,6 +52,7 @@ def admin(actor):
 
 
 def site_for(db, obra_id, actor, lock=False):
+    rollout.require_site(obra_id)
     query = db.query(FaceAttendanceSite).filter_by(obra_id=obra_id)
     site = (query.with_for_update() if lock else query).populate_existing().first()
     if not site:
@@ -105,8 +106,8 @@ def snapshot(db, row):
     captures = db.query(FaceAttendanceCapture).filter_by(session_id=row.id).order_by(FaceAttendanceCapture.captured_at).all()
     obra = db.get(Obra, row.obra_id)
     from app.services.face_attendance_duplicates import enabled
-    integration = db.get(FaceAttendanceIntegration, row.id) if enabled() else None
-    return dict(integration_enabled=enabled(), apontamento_id=integration.registro_id if integration else None, id=row.id, obra_id=row.obra_id, obra_name=obra.nome, work_date=row.work_date.isoformat(), status=row.status,
+    integration = db.get(FaceAttendanceIntegration, row.id) if rollout.protections_enabled() else None
+    return dict(integration_enabled=rollout.integration_enabled(), apontamento_id=integration.registro_id if integration else None, id=row.id, obra_id=row.obra_id, obra_name=obra.nome, work_date=row.work_date.isoformat(), status=row.status,
                 started_at=utc(row.started_at), expires_at=utc(row.expires_at),
                 completed_at=utc(row.completed_at) if row.completed_at else None,
                 captures=[dict(id=c.id, user_id=c.user_id, user_name=c.user_name,
@@ -123,7 +124,7 @@ def employees(db, query):
         User.is_active.is_(True), FaceProfile.is_active.is_(True),
         FaceProfile.revoked_at.is_(None), FaceProfile.embedding.isnot(None)).order_by(User.name).all()
     return [dict(id=r.id, name=r.name, empresa=r.empresa) for r in rows
-            if needle in normalizar_texto_busca(r.name)][:30]
+            if rollout.person_allowed(r.id) and needle in normalizar_texto_busca(r.name)][:30]
 
 
 def profile_stamp(profile):
@@ -131,6 +132,7 @@ def profile_stamp(profile):
 
 
 def add_capture(db, session_id, actor, user_id, embedding, fix, received_at):
+    rollout.require_person(user_id)
     row = session_for(db, session_id, actor, lock=True)
     require_open(row)
     require_capture_date(row, received_at)
@@ -173,6 +175,7 @@ def complete(db, session_id, actor, requested_ids):
         fail_conflict(db, legacy_conflicts(db, row.obra_id, row.work_date, {c.user_id for c in captures}),
                       'já tem apontamento nesta obra e data; a diária facial não foi duplicada.')
     for c in captures:
+        rollout.require_person(c.user_id)
         user = db.query(User).filter_by(id=c.user_id).with_for_update().populate_existing().first()
         profile = db.query(FaceProfile).filter_by(user_id=c.user_id).with_for_update().populate_existing().first()
         if not user or not user.is_active or not profile or not profile.is_enrolled or profile_stamp(profile) != c.profile_stamp:

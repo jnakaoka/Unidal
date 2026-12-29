@@ -33,6 +33,7 @@ class Engine(FaceEngine):
 
 @pytest.fixture
 def flow(monkeypatch):
+    monkeypatch.setenv('DB_NAME', 'unidal_face_mobile')
     monkeypatch.setenv('FACE_BIOMETRICS_ENABLED', 'true')
     monkeypatch.setenv('FACE_ATTENDANCE_ENABLED', 'true')
     monkeypatch.setenv('FACE_EMBEDDING_KEY', Fernet.generate_key().decode())

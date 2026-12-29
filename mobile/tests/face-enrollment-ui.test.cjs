@@ -70,7 +70,7 @@ test('pesquisa envia nome ao endpoint protegido e recusa API de producao', async
   const env = { EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED: 'true', EXPO_PUBLIC_API_BASE_URL: 'http://10.78.156.75:8001' };
   const ctx = { exports: {}, URL, process: { env }, require(name) {
     if (name === './api') return { api: { get: async (...args) => { calls.push(args); return { data: [] }; } } };
-    if (name === '../utils/moduleEnvironment') return { isFaceTestApp: () => env.EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED === 'true' };
+    if (name === '../utils/faceEnvironment') { const c={exports:{}, URL, process:{env}}; vm.runInNewContext(compile('utils/faceEnvironment.ts'),c);return c.exports; }
     throw new Error(name);
   } };
   vm.runInNewContext(compile('services/facePeople.ts'), ctx);

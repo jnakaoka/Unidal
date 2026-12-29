@@ -61,3 +61,10 @@ test('servico de catalogos recusa producao antes de enviar dados', async () => {
   await assert.rejects(ctx.exports.testCatalog.createWork('Obra', 1, ''), /produção/);
   assert.equal(calls, 0);
 });
+
+test('APK piloto usa modulos reais e nao o catalogo do laboratorio', () => {
+  const p=policy({EXPO_PUBLIC_FACE_BIOMETRICS_ENABLED:'true',EXPO_PUBLIC_FACE_PILOT_ENABLED:'true',EXPO_PUBLIC_API_BASE_URL:'https://api.unidal.pt'});
+  assert.equal(p.isFaceTestApp(),false);
+  assert.equal(p.moduleTarget('/clientes').screen,'WebModule');
+  assert.equal(p.canUseProductionWeb(),true);
+});
