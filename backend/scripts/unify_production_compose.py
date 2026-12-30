@@ -168,11 +168,11 @@ def selector(content, active_path):
     require(Path(active_path).is_absolute() or PureWindowsPath(active_path).is_absolute(), 'Caminho ativo deve ser absoluto.')
     require('\n' not in active_path and '\r' not in active_path, 'Caminho invalido.')
     lines = [line for line in content.splitlines(keepends=True)
-             if not re.match(r'^\s*(?:export\s+)?UNIDAL_COMPOSE_SOURCE\s*=', line)]
+             if not re.match(r'^\s*(?:export\s+)?(?:UNIDAL_COMPOSE_SOURCE|COMPOSE_FILE)\s*=', line)]
     text = ''.join(lines)
     if text and not text.endswith('\n'):
         text += '\n'
-    return text + 'UNIDAL_COMPOSE_SOURCE=' + json.dumps(active_path.replace('\\','/'), ensure_ascii=False) + '\n'
+    return text + 'COMPOSE_FILE=docker-compose.yml\nUNIDAL_COMPOSE_SOURCE=' + json.dumps(active_path.replace('\\','/'), ensure_ascii=False) + '\n'
 
 
 def main():

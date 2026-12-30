@@ -121,10 +121,12 @@ class UnificationTests(unittest.TestCase):
             unifier.unify(self.base, self.active, self.runtime)
 
     def test_selector_preserves_other_settings(self):
-        original = '# segredo\r\nDB_PASSWORD=private-value\r\nUNIDAL_COMPOSE_SOURCE=old\r\nexport UNIDAL_COMPOSE_SOURCE=other\r\n'
+        original = 'COMPOSE_FILE=old.yml\r\n# segredo\r\nDB_PASSWORD=private-value\r\nUNIDAL_COMPOSE_SOURCE=old\r\nexport UNIDAL_COMPOSE_SOURCE=other\r\n'
         result = unifier.selector(original, 'C:/private/active.json')
         self.assertIn('DB_PASSWORD=private-value\r\n', result)
         self.assertEqual(result.count('UNIDAL_COMPOSE_SOURCE='), 1)
+        self.assertEqual(result.count('COMPOSE_FILE='), 1)
+        self.assertIn('COMPOSE_FILE=docker-compose.yml\n', result)
         self.assertIn('UNIDAL_COMPOSE_SOURCE="C:/private/active.json"', result)
         with self.assertRaises(ValueError):
             unifier.selector('', 'relative.json')

@@ -22,7 +22,7 @@ Só depois de validar o candidato:
 
 1. Guardar cópias datadas da entrada antiga, `.env` e ficheiro privado ativo. Não remover imagens, volumes ou contentores.
 2. Promover o candidato completo ao caminho de referência `publicacao-diarias-jwt.json`.
-3. Promover o `.env` candidato para a raiz do projeto. Todas as variáveis anteriores ficam preservadas; altera-se apenas o seletor.
+3. Promover o `.env` candidato para a raiz do projeto. Todas as variáveis anteriores ficam preservadas; atualizam-se apenas os seletores `UNIDAL_COMPOSE_SOURCE` e `COMPOSE_FILE=docker-compose.yml`.
 4. Copiar o novo `docker-compose.yml` e `docker-compose.development.yml` do worktree para a raiz do servidor. Os ficheiros não contêm os segredos de runtime. A entrada privada tem de estar pronta antes de substituir a entrada da raiz.
 5. Conferir se existem `compose.yaml`, `compose.yml`, `docker-compose.yaml`, ficheiros override ou `COMPOSE_FILE` que selecionem/alterem outra configuração. Não apagar automaticamente; identificar e fazer backup de qualquer definição antiga antes de a retirar do arranque.
 6. Comparar `docker compose -p unidal config --format json` com `docker compose -p unidal -f CAMINHO_PRIVADO config --format json`, por ficheiros privados. Devem resolver o mesmo conjunto de serviços e a mesma configuração efetiva. Não é preciso partilhar os conteúdos.
@@ -40,3 +40,7 @@ Antes da promoção, os ficheiros candidatos não afetam nenhum serviço. Depois
 Os testes offline do preparador validam a preservação das chaves/credenciais, mounts, volume MySQL, serviços protegidos, aliases, sidecar e seletor, além de recusarem fontes divergentes e sobrescrita. A validação real de `include`/Compose e do arranque automático depende do Docker do servidor; não há daemon Docker acessível neste executor.
 
 `python -m unittest discover -s backend/tests -p test_unify_production_compose.py -v`
+
+## Comando de preparação no PC servidor
+
+Na raiz do projeto atual, executar `bash ../WORKTREE/backend/scripts/prepare_production_unification.sh`. O script usa Python da imagem API já existente e o Compose do servidor; não exige nova imagem e não sobe/recria serviços. Guarda backups e inventário numa pasta privada datada, gera os candidatos, valida-os e compara a resolução da entrada nova com o ficheiro explícito. Só depois de receber `UNIFICACAO VALIDADA` se promove a configuração seguindo a sequência acima. Não executar primeiro `git pull` no diretório operacional: obter estes scripts por worktree, para não trocar a entrada antes de preparar o seletor e o Compose privado completo.
