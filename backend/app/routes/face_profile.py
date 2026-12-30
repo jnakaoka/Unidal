@@ -200,7 +200,7 @@ def enrollment_people(
                     FaceProfile.is_active.is_(True), FaceProfile.revoked_at.is_(None))
     query = db.query(User.id, User.name, User.empresa, enrolled.label("is_enrolled")).outerjoin(
         FaceProfile, FaceProfile.user_id == User.id).filter(User.is_active.is_(True))
-    if not rollout.laboratory():
+    if rollout.pilot_mode():
         query = query.filter(User.id.in_(rollout.ids('FACE_PILOT_EMPLOYEE_IDS')))
     if enrolled_only:
         query = query.filter(enrolled)

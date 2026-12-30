@@ -75,6 +75,8 @@ def check(db):
     if not project or not project.is_active:
         issues.append('Projeto padrão inexistente ou inativo.')
     for name, model in [('FACE_PILOT_SITE_IDS', Obra), ('FACE_PILOT_ACTOR_IDS', User), ('FACE_PILOT_EMPLOYEE_IDS', User)]:
+        if rollout.production_mode():
+            continue
         selected = rollout.ids(name)
         if not selected:
             issues.append(name + ' vazio ou inválido.')
@@ -89,5 +91,6 @@ def check(db):
     return {'database': identity, 'alembic_revisions': revisions, 'target_revision': TARGET_REVISION,
             'migration_ready': migration_includes_facial(revisions), 'schema_ready': schema_ok, 'missing_tables': missing_tables, 'missing_columns': missing_columns, 'missing_unique_constraints': missing_unique, 'runtime_issues': runtime_issues,
             'pilot_configuration_issues': issues, 'configured_for_pilot': rollout.pilot_configured(),
+            'configured_for_production': rollout.production_configured(),
             'attendance_enabled': rollout.attendance_enabled(), 'integration_enabled': rollout.integration_enabled(),
             'release_checks_pending': ['ensaio MySQL numa cópia da base', 'prova de vida', 'validação com participantes e intervenção de máquinas']}

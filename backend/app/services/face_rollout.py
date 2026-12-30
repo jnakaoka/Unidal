@@ -1,4 +1,4 @@
-"""Ativação explícita e limitada. Nenhum cadastro é criado por esta política."""
+"""Ativação explícita: laboratório, piloto limitado ou utilização operacional."""
 import os
 from fastapi import HTTPException
 
@@ -13,6 +13,14 @@ def laboratory():
 
 def pilot_mode():
     return os.getenv('FACE_DEPLOYMENT_MODE', '').strip().lower() == 'pilot' and not laboratory()
+
+
+def production_mode():
+    return os.getenv('FACE_DEPLOYMENT_MODE', '').strip().lower() == 'production' and not laboratory()
+
+
+def production_configured():
+    return production_mode() and flag('FACE_SCHEMA_READY')
 
 
 def ids(name):
@@ -32,7 +40,8 @@ def pilot_configured():
 
 
 def biometrics_enabled():
-    return flag('FACE_BIOMETRICS_ENABLED') and (laboratory() or pilot_configured())
+    return flag('FACE_BIOMETRICS_ENABLED') and (
+        laboratory() or pilot_configured() or production_configured())
 
 
 def attendance_enabled():
@@ -44,25 +53,27 @@ def integration_enabled():
 
 
 def protections_enabled():
-    # Mantém os vínculos e as diárias já gravadas protegidos mesmo após desligar o piloto.
-    return (laboratory() and flag('FACE_ATTENDANCE_INTEGRATION_ENABLED')) or (pilot_mode() and flag('FACE_SCHEMA_READY'))
+    # Mantém os vínculos e as diárias protegidos mesmo com as capturas desligadas.
+    return (
+        laboratory() and flag('FACE_ATTENDANCE_INTEGRATION_ENABLED')
+    ) or ((pilot_mode() or production_mode()) and flag('FACE_SCHEMA_READY'))
 
 
 def actor_allowed(user_id):
-    return laboratory() or user_id in ids('FACE_PILOT_ACTOR_IDS')
+    return laboratory() or production_configured() or user_id in ids('FACE_PILOT_ACTOR_IDS')
 
 
 def site_allowed(obra_id):
-    return laboratory() or obra_id in ids('FACE_PILOT_SITE_IDS')
+    return laboratory() or production_configured() or obra_id in ids('FACE_PILOT_SITE_IDS')
 
 
 def person_allowed(user_id):
-    return laboratory() or user_id in ids('FACE_PILOT_EMPLOYEE_IDS')
+    return laboratory() or production_configured() or user_id in ids('FACE_PILOT_EMPLOYEE_IDS')
 
 
 def require_actor(actor):
     if not actor.is_active or not actor.perfil or not actor.perfil.is_active or not actor_allowed(actor.id):
-        raise HTTPException(403, 'Utilizador não autorizado no piloto facial.')
+        raise HTTPException(403, 'Utilizador não autorizado no reconhecimento facial.')
 
 
 def require_site(obra_id):

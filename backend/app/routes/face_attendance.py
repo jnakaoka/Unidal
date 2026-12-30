@@ -222,5 +222,5 @@ def capabilities(actor: User = Depends(get_current_user)):
                    actor.perfil.nome.strip().lower() in {'admin', 'operador'} and rollout.actor_allowed(actor.id))
     return {'enabled': allowed and rollout.attendance_enabled(),
             'integration_enabled': allowed and rollout.integration_enabled(),
-            'mode': 'laboratory' if rollout.laboratory() else 'pilot',
-            'site_ids': sorted(rollout.ids('FACE_PILOT_SITE_IDS')) if allowed and rollout.attendance_enabled() and not rollout.laboratory() else []}
+            'mode': 'laboratory' if rollout.laboratory() else 'production' if rollout.production_mode() else 'pilot',
+            'site_ids': sorted(rollout.ids('FACE_PILOT_SITE_IDS')) if allowed and rollout.attendance_enabled() and rollout.pilot_mode() else []}

@@ -1,4 +1,4 @@
-"""Proteções adicionais do ensaio de integração; o comportamento de produção não muda."""
+"""Protege diárias/vínculos faciais e preserva o fluxo manual independente."""
 from app.services import face_rollout as rollout
 from fastapi import HTTPException
 from app.models.obra import Obra
@@ -50,7 +50,14 @@ def validate_record(db, obra_id, work_date, users, exclude_id=None, source_sessi
     if not enabled():
         return
     lock_obras(db, obra_id)
-    scoped_users = users if rollout.laboratory() else users & rollout.ids('FACE_PILOT_EMPLOYEE_IDS')
+    if rollout.production_mode():
+        # A remoção das listas do piloto não deve impor uma nova regra global
+        # aos apontamentos exclusivamente manuais. As rotas faciais validam
+        # conflitos com apontamentos existentes na conclusão e conversão;
+        # as diárias já confirmadas continuam protegidas abaixo para todos.
+        scoped_users = users if source_session else set()
+    else:
+        scoped_users = users if rollout.laboratory() else users & rollout.ids('FACE_PILOT_EMPLOYEE_IDS')
     scoped_users = scoped_users if rollout.site_allowed(obra_id) else set()
     fail_conflict(db, legacy_conflicts(db, obra_id, work_date, scoped_users, exclude_id),
                   'já tem apontamento nesta obra e data. Reveja o registo existente; não foi gravado outro.')
@@ -72,5 +79,5 @@ def validate_linked_update(db, reg, data, users):
     session = db.get(FaceAttendanceSession, link.session_id)
     expected = {r[0] for r in db.query(FaceAttendanceMark.user_id).filter_by(session_id=link.session_id).with_for_update().all()}
     if data['data'] != session.work_date or data.get('obra_id', reg.obra_id) != session.obra_id or data.get('cliente_id', reg.cliente_id) != reg.cliente_id or users != expected:
-        raise HTTPException(409, 'Este apontamento tem validação facial. Data, cliente, obra e equipa não podem ser substituídos por edição manual neste ensaio.')
+        raise HTTPException(409, 'Este apontamento tem validação facial. Data, cliente, obra e equipa não podem ser substituídos por edição manual.')
     return link.session_id
